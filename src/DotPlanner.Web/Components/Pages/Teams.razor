@@ -1,0 +1,84 @@
+@page "/teams"
+@attribute [Authorize]
+@inject AuthenticationStateProvider AuthenticationStateProvider
+@inject GetMyTeamsHandler TeamsQuery
+@inject CreateTeamHandler TeamCreator
+
+<PageTitle>Teams · DotPlanner</PageTitle>
+
+<h1>Your Teams</h1>
+
+@if (_teams.Count == 0)
+{
+    <p>You do not belong to any Teams yet. Create one to get started.</p>
+}
+else
+{
+    <ul>
+        @foreach (var team in _teams)
+        {
+            <li><a href="/teams/@team.Id">@team.Name</a></li>
+        }
+    </ul>
+}
+
+<h2>Create a Team</h2>
+<EditForm Model="_form" OnValidSubmit="CreateTeamAsync">
+    <DataAnnotationsValidator />
+    <ValidationSummary />
+    <label for="team-name">Team name</label>
+    <InputText id="team-name" @bind-Value="_form.Name" />
+    <button type="submit">Create Team</button>
+</EditForm>
+@if (_error is not null)
+{
+    <p role="alert">@_error</p>
+}
+
+@code {
+    private IReadOnlyList<Team> _teams = Array.Empty<Team>();
+    private readonly TeamForm _form = new();
+    private string? _error;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await RefreshAsync();
+    }
+
+    private async Task CreateTeamAsync(Microsoft.AspNetCore.Components.Forms.EditContext _)
+    {
+        try
+        {
+            var accountId = await GetAccountIdAsync();
+            await TeamCreator.HandleAsync(new CreateTeamCommand(accountId, _form.Name));
+            _form.Name = string.Empty;
+            _error = null;
+            await RefreshAsync();
+        }
+        catch (ArgumentException exception)
+        {
+            _error = exception.Message;
+        }
+    }
+
+    private async Task RefreshAsync()
+    {
+        var accountId = await GetAccountIdAsync();
+        _teams = await TeamsQuery.HandleAsync(accountId);
+    }
+
+    private async Task<Guid> GetAccountIdAsync()
+    {
+        var state = await AuthenticationStateProvider.GetAuthenticationStateAsync();
+        return Guid.TryParse(state.User.FindFirstValue(ClaimTypes.NameIdentifier), out var accountId)
+            ? accountId
+            : throw new InvalidOperationException("The signed-in account identifier is unavailable.");
+    }
+
+    private sealed class TeamForm
+    {
+        [Required]
+        [StringLength(200)]
+        public string Name { get; set; } = string.Empty;
+    }
+}

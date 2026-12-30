@@ -1,0 +1,10 @@
+<Solution>
+  <Project Path="src/DotPlanner.Domain/DotPlanner.Domain.csproj" />
+  <Project Path="src/DotPlanner.Application/DotPlanner.Application.csproj" />
+  <Project Path="src/DotPlanner.Infrastructure/DotPlanner.Infrastructure.csproj" />
+  <Project Path="src/DotPlanner.Web/DotPlanner.Web.csproj" />
+  <Project Path="tests/DotPlanner.Infrastructure.Tests/DotPlanner.Infrastructure.Tests.csproj" />
+  <Project Path="tests/DotPlanner.IntegrationTests/DotPlanner.IntegrationTests.csproj" />
+  <Project Path="tests/DotPlanner.Domain.Tests/DotPlanner.Domain.Tests.csproj" />
+  <Project Path="tests/DotPlanner.Application.Tests/DotPlanner.Application.Tests.csproj" />
+</Solution>

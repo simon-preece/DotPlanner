@@ -1,0 +1,37 @@
+@page "/me/tasks"
+@attribute [Authorize]
+@inject AuthenticationStateProvider AuthenticationStateProvider
+@inject GetMyTasksHandler TasksQuery
+
+<PageTitle>My Tasks · DotPlanner</PageTitle>
+
+<h1>My Tasks</h1>
+@if (_tasks.Count == 0)
+{
+    <p>You have no assigned tasks in Projects you can access.</p>
+}
+else
+{
+    <ul>
+        @foreach (var task in _tasks)
+        {
+            <li>
+                <a href="/projects/@task.ProjectId">@task.Title</a>
+                <span> — @task.ProjectName / @task.WorkspaceName (@task.Column)</span>
+            </li>
+        }
+    </ul>
+}
+
+@code {
+    private IReadOnlyList<TaskSummary> _tasks = Array.Empty<TaskSummary>();
+
+    protected override async Task OnInitializedAsync()
+    {
+        var state = await AuthenticationStateProvider.GetAuthenticationStateAsync();
+        if (Guid.TryParse(state.User.FindFirstValue(ClaimTypes.NameIdentifier), out var accountId))
+        {
+            _tasks = await TasksQuery.HandleAsync(accountId);
+        }
+    }
+}

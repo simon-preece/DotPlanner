@@ -1,0 +1,100 @@
+@page "/workspaces/{WorkspaceId:guid}"
+@attribute [Authorize]
+@inject AuthenticationStateProvider AuthenticationStateProvider
+@inject GetWorkspaceOverviewHandler WorkspaceQuery
+@inject CreateProjectHandler ProjectCreator
+
+<PageTitle>Workspace · DotPlanner</PageTitle>
+
+@if (_overview is null)
+{
+    <h1>Workspace unavailable</h1>
+    <p>This Workspace does not exist or you do not have access to it.</p>
+    <a href="/teams">Back to Teams</a>
+}
+else
+{
+    <p><a href="/teams/@_overview.Workspace.TeamId">Back to Team</a></p>
+    <h1>@_overview.Workspace.Name</h1>
+    <h2>Projects</h2>
+    @if (_overview.Projects.Count == 0)
+    {
+        <p>No Projects are available in this Workspace.</p>
+    }
+    else
+    {
+        <ul>
+            @foreach (var project in _overview.Projects)
+            {
+                <li><a href="/projects/@project.Id">@project.Name</a></li>
+            }
+        </ul>
+    }
+
+    <h2>Create a Project</h2>
+    <EditForm Model="_form" OnValidSubmit="CreateProjectAsync">
+        <DataAnnotationsValidator />
+        <ValidationSummary />
+        <label for="project-name">Project name</label>
+        <InputText id="project-name" @bind-Value="_form.Name" />
+        <button type="submit">Create Project</button>
+    </EditForm>
+}
+
+@if (_error is not null)
+{
+    <p role="alert">@_error</p>
+}
+
+@code {
+    [Parameter]
+    public Guid WorkspaceId { get; set; }
+
+    private DotPlanner.Application.Queries.WorkspaceOverview? _overview;
+    private Guid _accountId;
+    private readonly ProjectForm _form = new();
+    private string? _error;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        _accountId = await GetAccountIdAsync();
+        try
+        {
+            _overview = await WorkspaceQuery.HandleAsync(_accountId, WorkspaceId);
+        }
+        catch (ProjectAccessDeniedException)
+        {
+            _overview = null;
+        }
+    }
+
+    private async Task CreateProjectAsync(Microsoft.AspNetCore.Components.Forms.EditContext _)
+    {
+        try
+        {
+            await ProjectCreator.HandleAsync(new CreateProjectCommand(_accountId, WorkspaceId, _form.Name));
+            _form.Name = string.Empty;
+            _error = null;
+            _overview = await WorkspaceQuery.HandleAsync(_accountId, WorkspaceId);
+        }
+        catch (Exception exception) when (exception is ArgumentException or ProjectAccessDeniedException)
+        {
+            _error = exception.Message;
+        }
+    }
+
+    private async Task<Guid> GetAccountIdAsync()
+    {
+        var state = await AuthenticationStateProvider.GetAuthenticationStateAsync();
+        return Guid.TryParse(state.User.FindFirstValue(ClaimTypes.NameIdentifier), out var accountId)
+            ? accountId
+            : throw new InvalidOperationException("The signed-in account identifier is unavailable.");
+    }
+
+    private sealed class ProjectForm
+    {
+        [Required]
+        [StringLength(200)]
+        public string Name { get; set; } = string.Empty;
+    }
+}

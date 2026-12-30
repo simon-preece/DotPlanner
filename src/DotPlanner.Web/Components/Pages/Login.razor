@@ -1,0 +1,51 @@
+@page "/login"
+
+<PageTitle>Sign in · DotPlanner</PageTitle>
+
+<h1>Sign in</h1>
+@if (Error is not null)
+{
+    <p role="alert">Sign-in failed. Check your details or try your identity provider again.</p>
+}
+
+<form action="/account/login" method="post">
+    <AntiforgeryToken />
+    <input type="hidden" name="ReturnUrl" value="@SafeReturnUrl" />
+    <label for="email">Email</label>
+    <input id="email" name="Email" type="email" autocomplete="username" required />
+    <label for="password">Password</label>
+    <input id="password" name="Password" type="password" autocomplete="current-password" required />
+    <label>
+        <input name="RememberMe" type="checkbox" value="true" />
+        Remember me
+    </label>
+    <button type="submit">Sign in</button>
+</form>
+
+@if (!string.IsNullOrWhiteSpace(Configuration["Authentication:OpenIdConnect:Authority"]))
+{
+    <AuthorizeView>
+        <NotAuthorized>
+            <p><a href="@ExternalLoginUrl">Sign in with OpenID Connect</a></p>
+        </NotAuthorized>
+    </AuthorizeView>
+}
+<p>New here? <a href="/register">Create a local account</a>.</p>
+
+@code {
+    [Inject]
+    private IConfiguration Configuration { get; set; } = null!;
+
+    [SupplyParameterFromQuery(Name = "returnUrl")]
+    public string? ReturnUrl { get; set; }
+
+    [SupplyParameterFromQuery(Name = "error")]
+    public string? Error { get; set; }
+
+    private string SafeReturnUrl =>
+        !string.IsNullOrWhiteSpace(ReturnUrl) && ReturnUrl.StartsWith('/') && !ReturnUrl.StartsWith("//")
+            ? ReturnUrl
+            : "/teams";
+
+    private string ExternalLoginUrl => $"/account/external-login?returnUrl={Uri.EscapeDataString(SafeReturnUrl)}";
+}

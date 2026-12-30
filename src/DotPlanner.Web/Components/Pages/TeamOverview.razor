@@ -1,0 +1,103 @@
+@page "/teams/{TeamId:guid}"
+@attribute [Authorize]
+@inject AuthenticationStateProvider AuthenticationStateProvider
+@inject GetTeamOverviewHandler TeamQuery
+@inject CreateWorkspaceHandler WorkspaceCreator
+
+<PageTitle>Team · DotPlanner</PageTitle>
+
+@if (_overview is null)
+{
+    <h1>Team unavailable</h1>
+    <p>This Team does not exist or you do not have access to it.</p>
+    <a href="/teams">Back to Teams</a>
+}
+else
+{
+    <p><a href="/teams">All Teams</a></p>
+    <h1>@_overview.Team.Name</h1>
+    <h2>Workspaces</h2>
+    @if (_overview.Workspaces.Count == 0)
+    {
+        <p>No Workspaces are available to you in this Team.</p>
+    }
+    else
+    {
+        <ul>
+            @foreach (var workspace in _overview.Workspaces)
+            {
+                <li><a href="/workspaces/@workspace.Id">@workspace.Name</a></li>
+            }
+        </ul>
+    }
+
+    @if (_overview.Team.IsAdministrator(_accountId))
+    {
+        <h2>Create a Workspace</h2>
+        <EditForm Model="_form" OnValidSubmit="CreateWorkspaceAsync">
+            <DataAnnotationsValidator />
+            <ValidationSummary />
+            <label for="workspace-name">Workspace name</label>
+            <InputText id="workspace-name" @bind-Value="_form.Name" />
+            <button type="submit">Create Workspace</button>
+        </EditForm>
+    }
+}
+
+@if (_error is not null)
+{
+    <p role="alert">@_error</p>
+}
+
+@code {
+    [Parameter]
+    public Guid TeamId { get; set; }
+
+    private DotPlanner.Application.Queries.TeamOverview? _overview;
+    private Guid _accountId;
+    private readonly WorkspaceForm _form = new();
+    private string? _error;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        _accountId = await GetAccountIdAsync();
+        try
+        {
+            _overview = await TeamQuery.HandleAsync(_accountId, TeamId);
+        }
+        catch (ProjectAccessDeniedException)
+        {
+            _overview = null;
+        }
+    }
+
+    private async Task CreateWorkspaceAsync(Microsoft.AspNetCore.Components.Forms.EditContext _)
+    {
+        try
+        {
+            await WorkspaceCreator.HandleAsync(new CreateWorkspaceCommand(_accountId, TeamId, _form.Name));
+            _form.Name = string.Empty;
+            _error = null;
+            _overview = await TeamQuery.HandleAsync(_accountId, TeamId);
+        }
+        catch (Exception exception) when (exception is ArgumentException or TeamAccessDeniedException)
+        {
+            _error = exception.Message;
+        }
+    }
+
+    private async Task<Guid> GetAccountIdAsync()
+    {
+        var state = await AuthenticationStateProvider.GetAuthenticationStateAsync();
+        return Guid.TryParse(state.User.FindFirstValue(ClaimTypes.NameIdentifier), out var accountId)
+            ? accountId
+            : throw new InvalidOperationException("The signed-in account identifier is unavailable.");
+    }
+
+    private sealed class WorkspaceForm
+    {
+        [Required]
+        [StringLength(200)]
+        public string Name { get; set; } = string.Empty;
+    }
+}

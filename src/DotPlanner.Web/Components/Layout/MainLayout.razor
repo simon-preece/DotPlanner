@@ -1,0 +1,35 @@
+@inherits LayoutComponentBase
+@inject IConfiguration Configuration
+
+<main>
+    <header>
+        <a href="/">DotPlanner</a>
+        <nav>
+            <AuthorizeView>
+                <Authorized>
+                    <a href="/teams">Teams</a>
+                    <a href="/me/tasks">My Tasks</a>
+                    @if (!string.IsNullOrWhiteSpace(Configuration["Authentication:OpenIdConnect:Authority"]))
+                    {
+                        <form action="/account/link-external" method="post">
+                            <AntiforgeryToken />
+                            <input type="hidden" name="ReturnUrl" value="/teams" />
+                            <button type="submit">Connect OpenID Connect</button>
+                        </form>
+                    }
+                    <form action="/account/logout" method="post">
+                        <AntiforgeryToken />
+                        <button type="submit">Sign out</button>
+                    </form>
+                </Authorized>
+                <NotAuthorized>
+                    <a href="/login">Sign in</a>
+                    <a href="/register">Create account</a>
+                </NotAuthorized>
+            </AuthorizeView>
+        </nav>
+    </header>
+    <article>
+        @Body
+    </article>
+</main>

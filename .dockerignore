@@ -1,0 +1,9 @@
+.git
+.idea
+.junie
+**/bin
+**/obj
+tests
+deploy
+README.md
+DotPlanner.slnx

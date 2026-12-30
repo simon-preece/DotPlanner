@@ -1,0 +1,177 @@
+@page "/projects/{ProjectId:guid}"
+@attribute [Authorize]
+@inject AuthenticationStateProvider AuthenticationStateProvider
+@inject GetProjectBoardHandler BoardQuery
+@inject CreateTaskHandler TaskCreator
+@inject MoveTaskHandler TaskMover
+@inject AssignTaskHandler TaskAssigner
+
+<PageTitle>Project Board · DotPlanner</PageTitle>
+
+@if (_view is null)
+{
+    <h1>Project unavailable</h1>
+    <p>This Project does not exist or you do not have access to it.</p>
+    <a href="/teams">Back to Teams</a>
+}
+else
+{
+    <h1>@_view.Project.Name</h1>
+    <p><a href="/workspaces/@_view.Project.WorkspaceId">Back to Workspace</a></p>
+
+    <h2>Create a Task</h2>
+    <EditForm Model="_form" OnValidSubmit="CreateTaskAsync">
+        <DataAnnotationsValidator />
+        <ValidationSummary />
+        <label for="task-title">Title</label>
+        <InputText id="task-title" @bind-Value="_form.Title" />
+        <label for="task-description">Description</label>
+        <InputTextArea id="task-description" @bind-Value="_form.Description" />
+        <label>
+            <InputCheckbox @bind-Value="_form.AssignToMe" />
+            Assign to me
+        </label>
+        <button type="submit">Add Task</button>
+    </EditForm>
+
+    @if (_view.Board.Tasks.Count == 0)
+    {
+        <p>No tasks yet. Create the first task for this Project.</p>
+    }
+    else
+    {
+        <div class="board">
+            @foreach (var column in Board.Columns)
+            {
+                <section class="board-column">
+                    <h2>@column</h2>
+                    @foreach (var task in _view.Board.Tasks.Where(task => task.Column == column))
+                    {
+                        <article class="task-card">
+                            <h3>@task.Title</h3>
+                            @if (!string.IsNullOrWhiteSpace(task.Description))
+                            {
+                                <p>@task.Description</p>
+                            }
+                            <p>Assigned: @(task.AssigneeAccountId == _accountId ? "You" : task.AssigneeAccountId?.ToString() ?? "Unassigned")</p>
+                            <button type="button" @onclick="() => MoveTaskAsync(task)">Move to @NextColumn(task.Column)</button>
+                            <button type="button" @onclick="() => ToggleAssignmentAsync(task)">
+                                @(task.AssigneeAccountId == _accountId ? "Unassign me" : "Assign to me")
+                            </button>
+                        </article>
+                    }
+                </section>
+            }
+        </div>
+    }
+}
+
+@if (_error is not null)
+{
+    <p role="alert">@_error</p>
+}
+
+@code {
+    [Parameter]
+    public Guid ProjectId { get; set; }
+
+    private ProjectBoardView? _view;
+    private Guid _accountId;
+    private readonly TaskForm _form = new();
+    private string? _error;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        _accountId = await GetAccountIdAsync();
+        await RefreshAsync();
+    }
+
+    private async Task CreateTaskAsync(Microsoft.AspNetCore.Components.Forms.EditContext _)
+    {
+        try
+        {
+            await TaskCreator.HandleAsync(new CreateTaskCommand(
+                _accountId,
+                ProjectId,
+                _form.Title,
+                _form.Description,
+                _form.AssignToMe ? _accountId : null));
+            _form.Title = string.Empty;
+            _form.Description = string.Empty;
+            _error = null;
+            await RefreshAsync();
+        }
+        catch (Exception exception) when (exception is ArgumentException or ProjectAccessDeniedException)
+        {
+            _error = exception.Message;
+        }
+    }
+
+    private async Task MoveTaskAsync(TaskItem task)
+    {
+        try
+        {
+            await TaskMover.HandleAsync(new MoveTaskCommand(_accountId, ProjectId, task.Id, NextColumn(task.Column)));
+            _error = null;
+            await RefreshAsync();
+        }
+        catch (Exception exception) when (exception is ProjectAccessDeniedException or KeyNotFoundException)
+        {
+            _error = "The Project or task is no longer available.";
+        }
+    }
+
+    private async Task ToggleAssignmentAsync(TaskItem task)
+    {
+        try
+        {
+            Guid? assigneeId = task.AssigneeAccountId == _accountId ? null : _accountId;
+            await TaskAssigner.HandleAsync(new AssignTaskCommand(_accountId, ProjectId, task.Id, assigneeId));
+            _error = null;
+            await RefreshAsync();
+        }
+        catch (Exception exception) when (exception is ProjectAccessDeniedException or KeyNotFoundException)
+        {
+            _error = "The Project or task is no longer available.";
+        }
+    }
+
+    private async Task RefreshAsync()
+    {
+        try
+        {
+            _view = await BoardQuery.HandleAsync(_accountId, ProjectId);
+        }
+        catch (ProjectAccessDeniedException)
+        {
+            _view = null;
+        }
+    }
+
+    private async Task<Guid> GetAccountIdAsync()
+    {
+        var state = await AuthenticationStateProvider.GetAuthenticationStateAsync();
+        return Guid.TryParse(state.User.FindFirstValue(ClaimTypes.NameIdentifier), out var accountId)
+            ? accountId
+            : throw new InvalidOperationException("The signed-in account identifier is unavailable.");
+    }
+
+    private static WorkflowColumn NextColumn(WorkflowColumn column) => column switch
+    {
+        WorkflowColumn.Backlog => WorkflowColumn.InProgress,
+        WorkflowColumn.InProgress => WorkflowColumn.Done,
+        _ => WorkflowColumn.Backlog
+    };
+
+    private sealed class TaskForm
+    {
+        [Required]
+        [StringLength(200)]
+        public string Title { get; set; } = string.Empty;
+
+        [StringLength(10000)]
+        public string? Description { get; set; }
+
+        public bool AssignToMe { get; set; } = true;
+    }
+}
