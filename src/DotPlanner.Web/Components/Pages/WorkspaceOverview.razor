@@ -1,8 +1,7 @@
 @page "/workspaces/{WorkspaceId:guid}"
 @attribute [Authorize]
 @inject AuthenticationStateProvider AuthenticationStateProvider
-@inject GetWorkspaceOverviewHandler WorkspaceQuery
-@inject CreateProjectHandler ProjectCreator
+@inject IMediator Mediator
 
 <PageTitle>Workspace · DotPlanner</PageTitle>
 
@@ -60,7 +59,7 @@ else
         _accountId = await GetAccountIdAsync();
         try
         {
-            _overview = await WorkspaceQuery.HandleAsync(_accountId, WorkspaceId);
+            _overview = await Mediator.Send(new GetWorkspaceOverviewQuery(_accountId, WorkspaceId));
         }
         catch (ProjectAccessDeniedException)
         {
@@ -72,10 +71,10 @@ else
     {
         try
         {
-            await ProjectCreator.HandleAsync(new CreateProjectCommand(_accountId, WorkspaceId, _form.Name));
+            await Mediator.Send(new CreateProjectCommand(_accountId, WorkspaceId, _form.Name));
             _form.Name = string.Empty;
             _error = null;
-            _overview = await WorkspaceQuery.HandleAsync(_accountId, WorkspaceId);
+            _overview = await Mediator.Send(new GetWorkspaceOverviewQuery(_accountId, WorkspaceId));
         }
         catch (Exception exception) when (exception is ArgumentException or ProjectAccessDeniedException)
         {

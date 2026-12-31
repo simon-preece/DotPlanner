@@ -1,8 +1,7 @@
 @page "/organisations/{OrganisationId:guid}"
 @attribute [Authorize]
 @inject AuthenticationStateProvider AuthenticationStateProvider
-@inject GetOrganisationOverviewHandler OrganisationQuery
-@inject CreateWorkspaceHandler WorkspaceCreator
+@inject IMediator Mediator
 
 <PageTitle>Organisation · DotPlanner</PageTitle>
 
@@ -63,7 +62,7 @@ else
         _accountId = await GetAccountIdAsync();
         try
         {
-            _overview = await OrganisationQuery.HandleAsync(_accountId, OrganisationId);
+            _overview = await Mediator.Send(new GetOrganisationOverviewQuery(_accountId, OrganisationId));
         }
         catch (ProjectAccessDeniedException)
         {
@@ -75,10 +74,10 @@ else
     {
         try
         {
-            await WorkspaceCreator.HandleAsync(new CreateWorkspaceCommand(_accountId, OrganisationId, _form.Name));
+            await Mediator.Send(new CreateWorkspaceCommand(_accountId, OrganisationId, _form.Name));
             _form.Name = string.Empty;
             _error = null;
-            _overview = await OrganisationQuery.HandleAsync(_accountId, OrganisationId);
+            _overview = await Mediator.Send(new GetOrganisationOverviewQuery(_accountId, OrganisationId));
         }
         catch (Exception exception) when (exception is ArgumentException or OrganisationAccessDeniedException)
         {

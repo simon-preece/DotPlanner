@@ -8,11 +8,11 @@ public sealed record IssueIntegrationTokenCommand(
     Guid AccountId,
     Guid OrganisationId,
     string Name,
-    IntegrationTokenPermissions Permissions);
+    IntegrationTokenPermissions Permissions) : IRequest<IssuedIntegrationToken>;
 
-public sealed record RevokeIntegrationTokenCommand(Guid AccountId, Guid OrganisationId, Guid TokenId);
+public sealed record RevokeIntegrationTokenCommand(Guid AccountId, Guid OrganisationId, Guid TokenId) : IRequest<bool>;
 
-public sealed class IssueIntegrationTokenHandler(IOrganisationRepository organisations, IIntegrationTokenService tokens)
+public sealed class IssueIntegrationTokenHandler(IOrganisationRepository organisations, IIntegrationTokenService tokens) : IRequestHandler<IssueIntegrationTokenCommand, IssuedIntegrationToken>
 {
     public async Task<IssuedIntegrationToken> HandleAsync(
         IssueIntegrationTokenCommand command,
@@ -49,24 +49,7 @@ public sealed class IssueIntegrationTokenHandler(IOrganisationRepository organis
     }
 }
 
-public sealed class ListIntegrationTokensHandler(IOrganisationRepository organisations, IIntegrationTokenService tokens)
-{
-    public async Task<IReadOnlyList<IntegrationTokenSummary>> HandleAsync(
-        Guid accountId,
-        Guid organisationId,
-        CancellationToken cancellationToken = default)
-    {
-        var organisation = await organisations.GetByIdAsync(organisationId, cancellationToken);
-        if (organisation is null || !organisation.IsAdministrator(accountId))
-        {
-            throw new OrganisationAccessDeniedException();
-        }
-
-        return await tokens.ListForOrganisationAsync(organisationId, cancellationToken);
-    }
-}
-
-public sealed class RevokeIntegrationTokenHandler(IOrganisationRepository organisations, IIntegrationTokenService tokens)
+public sealed class RevokeIntegrationTokenHandler(IOrganisationRepository organisations, IIntegrationTokenService tokens) : IRequestHandler<RevokeIntegrationTokenCommand, bool>
 {
     public async Task<bool> HandleAsync(
         RevokeIntegrationTokenCommand command,

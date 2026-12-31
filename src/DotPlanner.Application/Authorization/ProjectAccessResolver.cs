@@ -8,7 +8,7 @@ public sealed class ProjectAccessResolver(
     IWorkspaceRepository workspaces,
     IProjectRepository projects)
 {
-    public async Task<Project> RequireAccessibleProjectAsync(
+    public async Task<AccessibleProject> RequireAccessibleProjectDetailsAsync(
         Guid accountId,
         Guid projectId,
         CancellationToken cancellationToken = default)
@@ -31,6 +31,17 @@ public sealed class ProjectAccessResolver(
             throw new ProjectAccessDeniedException();
         }
 
-        return project;
+        return new AccessibleProject(project, organisation.Id);
+    }
+
+    public async Task<Project> RequireAccessibleProjectAsync(
+        Guid accountId,
+        Guid projectId,
+        CancellationToken cancellationToken = default)
+    {
+        var accessibleProject = await RequireAccessibleProjectDetailsAsync(accountId, projectId, cancellationToken);
+        return accessibleProject.Project;
     }
 }
+
+public sealed record AccessibleProject(Project Project, Guid OrganisationId);

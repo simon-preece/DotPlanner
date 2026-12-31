@@ -10,13 +10,13 @@ public sealed record CreateTaskCommand(
     Guid ProjectId,
     string Title,
     string? Description = null,
-    Guid? AssigneeAccountId = null);
+    Guid? AssigneeAccountId = null) : IRequest<TaskItem>;
 
-public sealed record MoveTaskCommand(Guid AccountId, Guid ProjectId, Guid TaskId, WorkflowColumn Column);
+public sealed record MoveTaskCommand(Guid AccountId, Guid ProjectId, Guid TaskId, WorkflowColumn Column) : IRequest<Unit>;
 
-public sealed record AssignTaskCommand(Guid AccountId, Guid ProjectId, Guid TaskId, Guid? AssigneeAccountId);
+public sealed record AssignTaskCommand(Guid AccountId, Guid ProjectId, Guid TaskId, Guid? AssigneeAccountId) : IRequest<Unit>;
 
-public sealed class CreateTaskHandler(ProjectAccessResolver access, IProjectRepository projects)
+public sealed class CreateTaskHandler(ProjectAccessResolver access, IProjectRepository projects) : IRequestHandler<CreateTaskCommand, TaskItem>
 {
     public async Task<TaskItem> HandleAsync(CreateTaskCommand command, CancellationToken cancellationToken = default)
     {
@@ -27,22 +27,24 @@ public sealed class CreateTaskHandler(ProjectAccessResolver access, IProjectRepo
     }
 }
 
-public sealed class MoveTaskHandler(ProjectAccessResolver access, IProjectRepository projects)
+public sealed class MoveTaskHandler(ProjectAccessResolver access, IProjectRepository projects) : IRequestHandler<MoveTaskCommand, Unit>
 {
-    public async Task HandleAsync(MoveTaskCommand command, CancellationToken cancellationToken = default)
+    public async Task<Unit> HandleAsync(MoveTaskCommand command, CancellationToken cancellationToken = default)
     {
         var project = await access.RequireAccessibleProjectAsync(command.AccountId, command.ProjectId, cancellationToken);
         project.Board.MoveTask(command.TaskId, command.Column);
         await projects.SaveAsync(project, cancellationToken);
+        return Unit.Value;
     }
 }
 
-public sealed class AssignTaskHandler(ProjectAccessResolver access, IProjectRepository projects)
+public sealed class AssignTaskHandler(ProjectAccessResolver access, IProjectRepository projects) : IRequestHandler<AssignTaskCommand, Unit>
 {
-    public async Task HandleAsync(AssignTaskCommand command, CancellationToken cancellationToken = default)
+    public async Task<Unit> HandleAsync(AssignTaskCommand command, CancellationToken cancellationToken = default)
     {
         var project = await access.RequireAccessibleProjectAsync(command.AccountId, command.ProjectId, cancellationToken);
         project.Board.AssignTask(command.TaskId, command.AssigneeAccountId);
         await projects.SaveAsync(project, cancellationToken);
+        return Unit.Value;
     }
 }

@@ -28,7 +28,7 @@ public sealed class GetMyTasksHandlerTests
         var projectRepository = new FakeProjectRepository([inheritedProject, restrictedProject]);
         var handler = new GetMyTasksHandler(organisationRepository, workspaceRepository, projectRepository);
 
-        var tasks = await handler.HandleAsync(accountId);
+        var tasks = await handler.HandleAsync(new GetMyTasksQuery(accountId));
 
         var task = Assert.Single(tasks);
         Assert.Equal(visibleTaskId, task.TaskId);

@@ -1,6 +1,4 @@
-using DotPlanner.Application.Authorization;
-using DotPlanner.Application.Commands;
-using DotPlanner.Application.Queries;
+using DotPlanner.Web.DependencyInjection;
 using DotPlanner.Infrastructure;
 using DotPlanner.Infrastructure.Authentication;
 using DotPlanner.Infrastructure.Identity;
@@ -19,25 +17,7 @@ var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddRazorComponents()
     .AddInteractiveServerComponents();
 builder.Services.AddDotPlannerInfrastructure(builder.Configuration);
-builder.Services.AddScoped<ProjectAccessResolver>();
-builder.Services.AddScoped<GetMyOrganisationsHandler>();
-builder.Services.AddScoped<GetOrganisationOverviewHandler>();
-builder.Services.AddScoped<GetWorkspaceOverviewHandler>();
-builder.Services.AddScoped<GetProjectBoardHandler>();
-builder.Services.AddScoped<GetMyTasksHandler>();
-builder.Services.AddScoped<CreateOrganisationHandler>();
-builder.Services.AddScoped<AddOrganisationMemberHandler>();
-builder.Services.AddScoped<CreateWorkspaceHandler>();
-builder.Services.AddScoped<AddWorkspaceMemberHandler>();
-builder.Services.AddScoped<RemoveWorkspaceMemberHandler>();
-builder.Services.AddScoped<CreateProjectHandler>();
-builder.Services.AddScoped<SetProjectAccessHandler>();
-builder.Services.AddScoped<CreateTaskHandler>();
-builder.Services.AddScoped<MoveTaskHandler>();
-builder.Services.AddScoped<AssignTaskHandler>();
-builder.Services.AddScoped<IssueIntegrationTokenHandler>();
-builder.Services.AddScoped<ListIntegrationTokensHandler>();
-builder.Services.AddScoped<RevokeIntegrationTokenHandler>();
+builder.Services.AddDotPlannerApplication();
 builder.Services.ConfigureHttpJsonOptions(options =>
     options.SerializerOptions.Converters.Add(new JsonStringEnumConverter()));
 

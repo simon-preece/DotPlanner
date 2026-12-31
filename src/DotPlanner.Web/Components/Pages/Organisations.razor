@@ -1,8 +1,7 @@
 @page "/organisations"
 @attribute [Authorize]
 @inject AuthenticationStateProvider AuthenticationStateProvider
-@inject GetMyOrganisationsHandler OrganisationsQuery
-@inject CreateOrganisationHandler OrganisationCreator
+@inject IMediator Mediator
 
 <PageTitle>Organisations · DotPlanner</PageTitle>
 
@@ -50,7 +49,7 @@ else
         try
         {
             var accountId = await GetAccountIdAsync();
-            await OrganisationCreator.HandleAsync(new CreateOrganisationCommand(accountId, _form.Name));
+            await Mediator.Send(new CreateOrganisationCommand(accountId, _form.Name));
             _form.Name = string.Empty;
             _error = null;
             await RefreshAsync();
@@ -64,7 +63,7 @@ else
     private async Task RefreshAsync()
     {
         var accountId = await GetAccountIdAsync();
-        _organisations = await OrganisationsQuery.HandleAsync(accountId);
+        _organisations = await Mediator.Send(new GetMyOrganisationsQuery(accountId));
     }
 
     private async Task<Guid> GetAccountIdAsync()

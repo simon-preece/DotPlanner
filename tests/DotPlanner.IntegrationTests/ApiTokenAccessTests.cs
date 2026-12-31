@@ -11,6 +11,7 @@ using DotPlanner.Domain.Entities;
 using DotPlanner.Domain.Enums;
 using DotPlanner.Infrastructure.Authentication;
 using DotPlanner.Web.Endpoints;
+using DotPlanner.Web.DependencyInjection;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Builder;
@@ -23,6 +24,18 @@ namespace DotPlanner.IntegrationTests;
 
 public sealed class ApiTokenAccessTests
 {
+    [Fact]
+    public async Task ApplicationRequestHandlersAreRegisteredExactlyOnce()
+    {
+        var fixture = await CreateFixtureAsync();
+        await using var app = fixture.App;
+        using var scope = app.Services.CreateScope();
+        var invokers = scope.ServiceProvider.GetRequiredService<IEnumerable<IRequestHandlerInvoker>>().ToArray();
+
+        Assert.Equal(18, invokers.Length);
+        Assert.Equal(invokers.Length, invokers.Select(invoker => invoker.RequestType).Distinct().Count());
+    }
+
     [Fact]
     public async Task ValidOrganisationTokenFiltersMyTasksByProjectVisibilityAndOrganisation()
     {
@@ -55,6 +68,26 @@ public sealed class ApiTokenAccessTests
         client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", "dpt_revoked_organisation_one");
         var revokedResponse = await client.GetAsync("/api/v1/me/tasks");
         Assert.Equal(HttpStatusCode.Unauthorized, revokedResponse.StatusCode);
+    }
+
+    [Fact]
+    public async Task OrganisationTokenScopesOrganisationAndWorkspaceReads()
+    {
+        var fixture = await CreateFixtureAsync();
+        await using var app = fixture.App;
+        using var client = fixture.Client;
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", "dpt_read_organisation_one");
+
+        var organisationsResponse = await client.GetAsync("/api/v1/organisations");
+        var ownWorkspaceResponse = await client.GetAsync($"/api/v1/workspaces/{fixture.OrganisationOneWorkspaceId}");
+        var crossOrganisationWorkspaceResponse = await client.GetAsync($"/api/v1/workspaces/{fixture.OrganisationTwoWorkspaceId}");
+
+        Assert.Equal(HttpStatusCode.OK, organisationsResponse.StatusCode);
+        using var payload = JsonDocument.Parse(await organisationsResponse.Content.ReadAsStringAsync());
+        var organisation = Assert.Single(payload.RootElement.EnumerateArray());
+        Assert.Equal(fixture.OrganisationOneId, organisation.GetProperty("id").GetGuid());
+        Assert.Equal(HttpStatusCode.OK, ownWorkspaceResponse.StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, crossOrganisationWorkspaceResponse.StatusCode);
     }
 
     [Fact]
@@ -117,7 +150,10 @@ public sealed class ApiTokenAccessTests
         var projectRepository = new FakeProjectRepository([projectOne, restrictedProject, projectTwo]);
         var tokenService = new FakeIntegrationTokenService();
         tokenService.Add("dpt_read_organisation_one", new ValidatedIntegrationToken(
-            Guid.NewGuid(), organisationOne.Id, accountId, "Read token", IntegrationTokenPermissions.TaskRead));
+            Guid.NewGuid(), organisationOne.Id, accountId, "Read token",
+            IntegrationTokenPermissions.OrganisationRead |
+            IntegrationTokenPermissions.WorkspaceRead |
+            IntegrationTokenPermissions.TaskRead));
         tokenService.Add("dpt_write_organisation_one", new ValidatedIntegrationToken(
             Guid.NewGuid(), organisationOne.Id, accountId, "Write token", IntegrationTokenPermissions.TaskWrite));
         tokenService.Add("dpt_project_only_organisation_one", new ValidatedIntegrationToken(
@@ -133,24 +169,7 @@ public sealed class ApiTokenAccessTests
         builder.Services.AddSingleton<IProjectRepository>(projectRepository);
         builder.Services.AddSingleton<IAccountDirectory, FakeAccountDirectory>();
         builder.Services.AddSingleton<IIntegrationTokenService>(tokenService);
-        builder.Services.AddScoped<ProjectAccessResolver>();
-        builder.Services.AddScoped<GetOrganisationOverviewHandler>();
-        builder.Services.AddScoped<GetWorkspaceOverviewHandler>();
-        builder.Services.AddScoped<GetProjectBoardHandler>();
-        builder.Services.AddScoped<GetMyTasksHandler>();
-        builder.Services.AddScoped<CreateOrganisationHandler>();
-        builder.Services.AddScoped<AddOrganisationMemberHandler>();
-        builder.Services.AddScoped<CreateWorkspaceHandler>();
-        builder.Services.AddScoped<AddWorkspaceMemberHandler>();
-        builder.Services.AddScoped<RemoveWorkspaceMemberHandler>();
-        builder.Services.AddScoped<CreateProjectHandler>();
-        builder.Services.AddScoped<SetProjectAccessHandler>();
-        builder.Services.AddScoped<CreateTaskHandler>();
-        builder.Services.AddScoped<MoveTaskHandler>();
-        builder.Services.AddScoped<AssignTaskHandler>();
-        builder.Services.AddScoped<IssueIntegrationTokenHandler>();
-        builder.Services.AddScoped<ListIntegrationTokensHandler>();
-        builder.Services.AddScoped<RevokeIntegrationTokenHandler>();
+        builder.Services.AddDotPlannerApplication();
         builder.Services.AddAuthentication(options =>
             {
                 options.DefaultScheme = IdentityConstants.ApplicationScheme;
@@ -178,13 +197,23 @@ public sealed class ApiTokenAccessTests
         app.UseAuthorization();
         app.MapDotPlannerApi();
         await app.StartAsync();
-        return new ApiFixture(app, app.GetTestClient(), organisationOne.Id, projectOne.Id, projectTwo.Id, visibleTaskId);
+        return new ApiFixture(
+            app,
+            app.GetTestClient(),
+            organisationOne.Id,
+            workspaceOne.Id,
+            workspaceTwo.Id,
+            projectOne.Id,
+            projectTwo.Id,
+            visibleTaskId);
     }
 
     private sealed record ApiFixture(
         WebApplication App,
         HttpClient Client,
         Guid OrganisationOneId,
+        Guid OrganisationOneWorkspaceId,
+        Guid OrganisationTwoWorkspaceId,
         Guid OrganisationOneProjectId,
         Guid OrganisationTwoProjectId,
         Guid VisibleTaskId);

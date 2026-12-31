@@ -4,21 +4,21 @@ using DotPlanner.Domain.Entities;
 
 namespace DotPlanner.Application.Commands;
 
-public sealed record AddOrganisationMemberCommand(Guid AccountId, Guid OrganisationId, Guid MemberAccountId);
+public sealed record AddOrganisationMemberCommand(Guid AccountId, Guid OrganisationId, Guid MemberAccountId) : IRequest<Unit>;
 
-public sealed record AddWorkspaceMemberCommand(Guid AccountId, Guid WorkspaceId, Guid MemberAccountId);
+public sealed record AddWorkspaceMemberCommand(Guid AccountId, Guid WorkspaceId, Guid MemberAccountId) : IRequest<Unit>;
 
-public sealed record RemoveWorkspaceMemberCommand(Guid AccountId, Guid WorkspaceId, Guid MemberAccountId);
+public sealed record RemoveWorkspaceMemberCommand(Guid AccountId, Guid WorkspaceId, Guid MemberAccountId) : IRequest<bool>;
 
 public sealed record SetProjectAccessCommand(
     Guid AccountId,
     Guid ProjectId,
     bool Restricted,
-    IReadOnlyList<Guid> AllowedAccountIds);
+    IReadOnlyList<Guid> AllowedAccountIds) : IRequest<Unit>;
 
-public sealed class AddOrganisationMemberHandler(IOrganisationRepository organisations, IAccountDirectory accounts)
+public sealed class AddOrganisationMemberHandler(IOrganisationRepository organisations, IAccountDirectory accounts) : IRequestHandler<AddOrganisationMemberCommand, Unit>
 {
-    public async Task HandleAsync(AddOrganisationMemberCommand command, CancellationToken cancellationToken = default)
+    public async Task<Unit> HandleAsync(AddOrganisationMemberCommand command, CancellationToken cancellationToken = default)
     {
         var organisation = await organisations.GetByIdAsync(command.OrganisationId, cancellationToken);
         if (organisation is null || !organisation.IsAdministrator(command.AccountId))
@@ -33,15 +33,16 @@ public sealed class AddOrganisationMemberHandler(IOrganisationRepository organis
 
         organisation.AddMember(command.MemberAccountId);
         await organisations.SaveAsync(organisation, cancellationToken);
+        return Unit.Value;
     }
 }
 
 public sealed class AddWorkspaceMemberHandler(
     IOrganisationRepository organisations,
     IWorkspaceRepository workspaces,
-    IAccountDirectory accounts)
+    IAccountDirectory accounts) : IRequestHandler<AddWorkspaceMemberCommand, Unit>
 {
-    public async Task HandleAsync(AddWorkspaceMemberCommand command, CancellationToken cancellationToken = default)
+    public async Task<Unit> HandleAsync(AddWorkspaceMemberCommand command, CancellationToken cancellationToken = default)
     {
         var workspace = await workspaces.GetByIdAsync(command.WorkspaceId, cancellationToken);
         var organisation = workspace is null ? null : await organisations.GetByIdAsync(workspace.OrganisationId, cancellationToken);
@@ -62,10 +63,11 @@ public sealed class AddWorkspaceMemberHandler(
 
         workspace.AddMember(command.MemberAccountId);
         await workspaces.SaveAsync(workspace, cancellationToken);
+        return Unit.Value;
     }
 }
 
-public sealed class RemoveWorkspaceMemberHandler(IOrganisationRepository organisations, IWorkspaceRepository workspaces)
+public sealed class RemoveWorkspaceMemberHandler(IOrganisationRepository organisations, IWorkspaceRepository workspaces) : IRequestHandler<RemoveWorkspaceMemberCommand, bool>
 {
     public async Task<bool> HandleAsync(
         RemoveWorkspaceMemberCommand command,
@@ -92,9 +94,9 @@ public sealed class SetProjectAccessHandler(
     IOrganisationRepository organisations,
     IWorkspaceRepository workspaces,
     IProjectRepository projects,
-    IAccountDirectory accounts)
+    IAccountDirectory accounts) : IRequestHandler<SetProjectAccessCommand, Unit>
 {
-    public async Task HandleAsync(SetProjectAccessCommand command, CancellationToken cancellationToken = default)
+    public async Task<Unit> HandleAsync(SetProjectAccessCommand command, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(command.AllowedAccountIds);
         var project = await projects.GetByIdAsync(command.ProjectId, cancellationToken);
@@ -128,5 +130,6 @@ public sealed class SetProjectAccessHandler(
         }
 
         await projects.SaveAsync(project, cancellationToken);
+        return Unit.Value;
     }
 }

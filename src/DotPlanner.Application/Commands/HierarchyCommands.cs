@@ -5,13 +5,13 @@ using DotPlanner.Domain.Enums;
 
 namespace DotPlanner.Application.Commands;
 
-public sealed record CreateOrganisationCommand(Guid AccountId, string Name);
+public sealed record CreateOrganisationCommand(Guid AccountId, string Name) : IRequest<Organisation>;
 
-public sealed record CreateWorkspaceCommand(Guid AccountId, Guid OrganisationId, string Name);
+public sealed record CreateWorkspaceCommand(Guid AccountId, Guid OrganisationId, string Name) : IRequest<Workspace>;
 
-public sealed record CreateProjectCommand(Guid AccountId, Guid WorkspaceId, string Name);
+public sealed record CreateProjectCommand(Guid AccountId, Guid WorkspaceId, string Name) : IRequest<Project>;
 
-public sealed class CreateOrganisationHandler(IOrganisationRepository organisations)
+public sealed class CreateOrganisationHandler(IOrganisationRepository organisations) : IRequestHandler<CreateOrganisationCommand, Organisation>
 {
     public async Task<Organisation> HandleAsync(CreateOrganisationCommand command, CancellationToken cancellationToken = default)
     {
@@ -22,7 +22,7 @@ public sealed class CreateOrganisationHandler(IOrganisationRepository organisati
     }
 }
 
-public sealed class CreateWorkspaceHandler(IOrganisationRepository organisations, IWorkspaceRepository workspaces)
+public sealed class CreateWorkspaceHandler(IOrganisationRepository organisations, IWorkspaceRepository workspaces) : IRequestHandler<CreateWorkspaceCommand, Workspace>
 {
     public async Task<Workspace> HandleAsync(
         CreateWorkspaceCommand command,
@@ -44,7 +44,7 @@ public sealed class CreateWorkspaceHandler(IOrganisationRepository organisations
 public sealed class CreateProjectHandler(
     IOrganisationRepository organisations,
     IWorkspaceRepository workspaces,
-    IProjectRepository projects)
+    IProjectRepository projects) : IRequestHandler<CreateProjectCommand, Project>
 {
     public async Task<Project> HandleAsync(
         CreateProjectCommand command,
