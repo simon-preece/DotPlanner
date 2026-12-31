@@ -42,6 +42,12 @@ Keep the current project layout recognizable. Place new abstractions and handler
 
 - Put invariants in the Domain entity/value object that owns the state. Do not make a UI or endpoint the only place where valid state is enforced.
 - Model use cases as Application commands/queries and handlers. Keep repository and external-service needs behind Application-owned interfaces; implement those interfaces in Infrastructure.
+- Use CQRS consistently: commands represent state-changing use cases, while queries retrieve data without changing state. Keep each request and its handler focused on one use case, and place them in the existing `Commands/` or `Queries/` areas.
+- Dispatch Application requests through a lightweight custom mediator owned by the Application layer; do not introduce a third-party mediator dependency. Keep mediator and handler contracts independent of the Web, Infrastructure, HTTP, and DI-container types, and avoid putting business logic in the dispatcher.
+- Keep the custom mediator focused on dispatching requests to handlers. Add pipeline behaviors, notifications, or other mediator features only when a concrete use case requires them.
+- Use dependency injection for application services and infrastructure ports. Prefer constructor injection; let `Web` compose Application and Infrastructure registrations, with Infrastructure registering its own implementations where appropriate. Keep Application contracts and handlers independent of DI-container types, and avoid service locators, static service access, and manually constructed service providers. Preserve the project dependency direction when adding registrations or abstractions.
+- Keep validation and error translation in the layer that owns each concern: Domain enforces invariants, Application validates use-case inputs and expresses use-case outcomes, and Web maps those outcomes to HTTP responses.
+- For multi-step writes, preserve atomicity through an appropriate Application-owned abstraction implemented by Infrastructure. Use concurrency checks where conflicting updates are possible; do not introduce a generic unit-of-work abstraction for handlers that do not need one.
 - Keep Application handlers independent of HTTP status codes, `HttpContext`, claims principals, EF Core, and ASP.NET Identity types. Pass stable account IDs and explicit command/query data into use cases.
 - Resolve Organisation, Workspace, and Project visibility in shared Application paths. Check authorization for writes as well as reads; never trust an identifier supplied by a caller merely because it was present in the route or token.
 - Pass `CancellationToken` through asynchronous boundaries and repository calls. Do not swallow cancellation or turn access denial into a successful empty result unless that is the established contract for that query.
@@ -75,6 +81,7 @@ Keep the current project layout recognizable. Place new abstractions and handler
 ## Tests and Validation
 
 - Add or update tests alongside the layer that owns the behavior. Cover allowed and denied access, cross-Organisation boundaries, workspace inheritance and Project restrictions, and edge cases for any changed authorization path.
+- Test handler behavior in Application tests; when mediator dispatch or handler registration changes, add focused coverage for dispatch/registration as well. Keep HTTP mapping and authorization-pipeline coverage in Web/integration tests.
 - For API/authentication changes, include integration coverage for unauthorized and forbidden/not-found behavior, token permissions, revocation, and access-filtered results as applicable.
 - Run focused tests first, then the full suite for non-trivial behavior changes:
 
