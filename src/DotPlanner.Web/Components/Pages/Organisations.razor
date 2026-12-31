@@ -1,34 +1,34 @@
-@page "/teams"
+@page "/organisations"
 @attribute [Authorize]
 @inject AuthenticationStateProvider AuthenticationStateProvider
-@inject GetMyTeamsHandler TeamsQuery
-@inject CreateTeamHandler TeamCreator
+@inject GetMyOrganisationsHandler OrganisationsQuery
+@inject CreateOrganisationHandler OrganisationCreator
 
-<PageTitle>Teams · DotPlanner</PageTitle>
+<PageTitle>Organisations · DotPlanner</PageTitle>
 
-<h1>Your Teams</h1>
+<h1>Your Organisations</h1>
 
-@if (_teams.Count == 0)
+@if (_organisations.Count == 0)
 {
-    <p>You do not belong to any Teams yet. Create one to get started.</p>
+    <p>You do not belong to any Organisations yet. Create one to get started.</p>
 }
 else
 {
     <ul>
-        @foreach (var team in _teams)
+        @foreach (var organisation in _organisations)
         {
-            <li><a href="/teams/@team.Id">@team.Name</a></li>
+            <li><a href="/organisations/@organisation.Id">@organisation.Name</a></li>
         }
     </ul>
 }
 
-<h2>Create a Team</h2>
-<EditForm Model="_form" OnValidSubmit="CreateTeamAsync">
+<h2>Create a Organisation</h2>
+<EditForm Model="_form" OnValidSubmit="CreateOrganisationAsync">
     <DataAnnotationsValidator />
     <ValidationSummary />
-    <label for="team-name">Team name</label>
-    <InputText id="team-name" @bind-Value="_form.Name" />
-    <button type="submit">Create Team</button>
+    <label for="organisation-name">Organisation name</label>
+    <InputText id="organisation-name" @bind-Value="_form.Name" />
+    <button type="submit">Create Organisation</button>
 </EditForm>
 @if (_error is not null)
 {
@@ -36,8 +36,8 @@ else
 }
 
 @code {
-    private IReadOnlyList<Team> _teams = Array.Empty<Team>();
-    private readonly TeamForm _form = new();
+    private IReadOnlyList<Organisation> _organisations = Array.Empty<Organisation>();
+    private readonly OrganisationForm _form = new();
     private string? _error;
 
     protected override async Task OnInitializedAsync()
@@ -45,12 +45,12 @@ else
         await RefreshAsync();
     }
 
-    private async Task CreateTeamAsync(Microsoft.AspNetCore.Components.Forms.EditContext _)
+    private async Task CreateOrganisationAsync(Microsoft.AspNetCore.Components.Forms.EditContext _)
     {
         try
         {
             var accountId = await GetAccountIdAsync();
-            await TeamCreator.HandleAsync(new CreateTeamCommand(accountId, _form.Name));
+            await OrganisationCreator.HandleAsync(new CreateOrganisationCommand(accountId, _form.Name));
             _form.Name = string.Empty;
             _error = null;
             await RefreshAsync();
@@ -64,7 +64,7 @@ else
     private async Task RefreshAsync()
     {
         var accountId = await GetAccountIdAsync();
-        _teams = await TeamsQuery.HandleAsync(accountId);
+        _organisations = await OrganisationsQuery.HandleAsync(accountId);
     }
 
     private async Task<Guid> GetAccountIdAsync()
@@ -75,7 +75,7 @@ else
             : throw new InvalidOperationException("The signed-in account identifier is unavailable.");
     }
 
-    private sealed class TeamForm
+    private sealed class OrganisationForm
     {
         [Required]
         [StringLength(200)]

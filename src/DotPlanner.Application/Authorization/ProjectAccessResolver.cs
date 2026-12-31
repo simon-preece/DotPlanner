@@ -4,7 +4,7 @@ using DotPlanner.Domain.Entities;
 namespace DotPlanner.Application.Authorization;
 
 public sealed class ProjectAccessResolver(
-    ITeamRepository teams,
+    IOrganisationRepository organisations,
     IWorkspaceRepository workspaces,
     IProjectRepository projects)
 {
@@ -25,8 +25,8 @@ public sealed class ProjectAccessResolver(
             throw new ProjectAccessDeniedException();
         }
 
-        var team = await teams.GetByIdAsync(workspace.TeamId, cancellationToken);
-        if (team is null || !team.IsMember(accountId) || !project.CanBeViewedBy(accountId, workspace.IsMember(accountId)))
+        var organisation = await organisations.GetByIdAsync(workspace.OrganisationId, cancellationToken);
+        if (organisation is null || !organisation.IsMember(accountId) || !project.CanBeViewedBy(accountId, workspace.IsMember(accountId)))
         {
             throw new ProjectAccessDeniedException();
         }

@@ -31,7 +31,7 @@ public sealed class AccountEndpointTests
             ["Email"] = "person@example.test",
             ["DisplayName"] = "Test Person",
             ["Password"] = "A-Secure-Password123!",
-            ["ReturnUrl"] = "/teams"
+            ["ReturnUrl"] = "/organisations"
         });
         using (var scope = app.Services.CreateScope())
         {
@@ -44,13 +44,13 @@ public sealed class AccountEndpointTests
         {
             ["Email"] = "person@example.test",
             ["Password"] = "A-Secure-Password123!",
-            ["ReturnUrl"] = "/teams"
+            ["ReturnUrl"] = "/organisations"
         });
 
         Assert.Equal(HttpStatusCode.Redirect, registration.StatusCode);
-        Assert.Equal("/teams", registration.Headers.Location?.OriginalString);
+        Assert.Equal("/organisations", registration.Headers.Location?.OriginalString);
         Assert.Equal(HttpStatusCode.Redirect, login.StatusCode);
-        Assert.Equal("/teams", login.Headers.Location?.OriginalString);
+        Assert.Equal("/organisations", login.Headers.Location?.OriginalString);
     }
 
     [Fact]

@@ -52,7 +52,7 @@ public static class DependencyInjection
                 throw new InvalidOperationException("The configured database provider was not recognized.");
         }
 
-        services.AddScoped<ITeamRepository, EfTeamRepository>();
+        services.AddScoped<IOrganisationRepository, EfOrganisationRepository>();
         services.AddScoped<IWorkspaceRepository, EfWorkspaceRepository>();
         services.AddScoped<IProjectRepository, EfProjectRepository>();
         services.AddScoped<IAccountDirectory, EfAccountDirectory>();

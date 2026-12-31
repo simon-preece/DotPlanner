@@ -7,13 +7,13 @@
         <nav>
             <AuthorizeView>
                 <Authorized>
-                    <a href="/teams">Teams</a>
+                    <a href="/organisations">Organisations</a>
                     <a href="/me/tasks">My Tasks</a>
                     @if (!string.IsNullOrWhiteSpace(Configuration["Authentication:OpenIdConnect:Authority"]))
                     {
                         <form action="/account/link-external" method="post">
                             <AntiforgeryToken />
-                            <input type="hidden" name="ReturnUrl" value="/teams" />
+                            <input type="hidden" name="ReturnUrl" value="/organisations" />
                             <button type="submit">Connect OpenID Connect</button>
                         </form>
                     }

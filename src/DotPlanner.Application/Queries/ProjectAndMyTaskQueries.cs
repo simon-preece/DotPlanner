@@ -7,7 +7,7 @@ namespace DotPlanner.Application.Queries;
 public sealed record ProjectBoardView(Project Project, Board Board);
 
 public sealed record TaskSummary(
-    Guid TeamId,
+    Guid OrganisationId,
     Guid TaskId,
     Guid ProjectId,
     string ProjectName,
@@ -30,7 +30,7 @@ public sealed class GetProjectBoardHandler(ProjectAccessResolver access)
 }
 
 public sealed class GetMyTasksHandler(
-    ITeamRepository teams,
+    IOrganisationRepository organisations,
     IWorkspaceRepository workspaces,
     IProjectRepository projects)
 {
@@ -39,11 +39,11 @@ public sealed class GetMyTasksHandler(
         CancellationToken cancellationToken = default)
     {
         var result = new List<TaskSummary>();
-        var memberTeams = await teams.ListForMemberAsync(accountId, cancellationToken);
-        foreach (var team in memberTeams)
+        var memberOrganisations = await organisations.ListForMemberAsync(accountId, cancellationToken);
+        foreach (var organisation in memberOrganisations)
         {
-            var teamWorkspaces = await workspaces.ListByTeamAsync(team.Id, cancellationToken);
-            foreach (var workspace in teamWorkspaces.Where(workspace => workspace.IsMember(accountId)))
+            var organisationWorkspaces = await workspaces.ListByOrganisationAsync(organisation.Id, cancellationToken);
+            foreach (var workspace in organisationWorkspaces.Where(workspace => workspace.IsMember(accountId)))
             {
                 var workspaceProjects = await projects.ListByWorkspaceAsync(workspace.Id, cancellationToken);
                 foreach (var project in workspaceProjects.Where(project => project.CanBeViewedBy(accountId, isWorkspaceMember: true)))
@@ -51,7 +51,7 @@ public sealed class GetMyTasksHandler(
                     result.AddRange(project.Board.Tasks
                         .Where(task => task.AssigneeAccountId == accountId)
                         .Select(task => new TaskSummary(
-                            team.Id,
+                            organisation.Id,
                             task.Id,
                             project.Id,
                             project.Name,

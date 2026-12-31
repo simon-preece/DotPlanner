@@ -44,9 +44,9 @@ Local accounts are backed by ASP.NET Core Identity. To enable OpenID Connect, co
 
 ## REST API and integration tokens
 
-The versioned API is rooted at `/api/v1`. It supports Team, Workspace, and Project views and creation, Team/Workspace membership management, Project-level visibility restrictions, Project board/task reads, task creation and updates, and `/me/tasks`. Browser/API account requests use the Identity application cookie.
+The versioned API is rooted at `/api/v1`. It supports Organisation, Workspace, and Project views and creation, Organisation/Workspace membership management, Project-level visibility restrictions, Project board/task reads, task creation and updates, and `/me/tasks`. Browser/API account requests use the Identity application cookie.
 
-Team administrators can issue, list, and revoke integration tokens at `/api/v1/teams/{teamId}/integration-tokens`. The plaintext secret is returned only when issued; send it as `Authorization: Bearer dpt_...`. Tokens store only a SHA-256 hash, are checked for revocation on every request, and are limited to the creator’s current Team/Workspace/Project visibility plus their granted `TeamRead`, `WorkspaceRead`, `ProjectRead`, `TaskRead`, and `TaskWrite` permissions. The board endpoint requires both `ProjectRead` and `TaskRead` because it includes task data.
+Organisation administrators can issue, list, and revoke integration tokens at `/api/v1/organisations/{organisationId}/integration-tokens`. The plaintext secret is returned only when issued; send it as `Authorization: Bearer dpt_...`. Tokens store only a SHA-256 hash, are checked for revocation on every request, and are limited to the creator’s current Organisation/Workspace/Project visibility plus their granted `OrganisationRead`, `WorkspaceRead`, `ProjectRead`, `TaskRead`, and `TaskWrite` permissions. The board endpoint requires both `ProjectRead` and `TaskRead` because it includes task data.
 
 ## Contributor guidance
 

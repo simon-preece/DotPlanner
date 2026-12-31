@@ -12,7 +12,7 @@ using Microsoft.AspNetCore.Authorization;
 
 namespace DotPlanner.Web.Endpoints;
 
-public sealed record CreateTeamRequest(string Name);
+public sealed record CreateOrganisationRequest(string Name);
 
 public sealed record CreateWorkspaceRequest(string Name);
 
@@ -28,9 +28,9 @@ public sealed record MoveTaskRequest(WorkflowColumn Column);
 
 public sealed record AssignTaskRequest(Guid? AssigneeAccountId);
 
-public sealed record TeamApiModel(Guid Id, string Name);
+public sealed record OrganisationApiModel(Guid Id, string Name);
 
-public sealed record WorkspaceApiModel(Guid Id, Guid TeamId, string Name);
+public sealed record WorkspaceApiModel(Guid Id, Guid OrganisationId, string Name);
 
 public sealed record ProjectApiModel(Guid Id, Guid WorkspaceId, string Name);
 
@@ -54,7 +54,7 @@ public static class ApiEndpointRegistration
     {
         var api = endpoints.MapGroup("/api/v1").RequireAuthorization("ApiAccess");
 
-        api.MapGet("/teams", async (HttpContext context, ITeamRepository teams) =>
+        api.MapGet("/organisations", async (HttpContext context, IOrganisationRepository organisations) =>
         {
             var accountId = GetAccountId(context);
             if (accountId is null)
@@ -62,53 +62,53 @@ public static class ApiEndpointRegistration
                 return Results.Unauthorized();
             }
 
-            if (!HasPermission(context, IntegrationTokenPermissions.TeamRead))
+            if (!HasPermission(context, IntegrationTokenPermissions.OrganisationRead))
             {
                 return Results.StatusCode(StatusCodes.Status403Forbidden);
             }
 
-            var tokenTeamId = GetTokenTeamId(context);
-            var memberTeams = await teams.ListForMemberAsync(accountId.Value, context.RequestAborted);
-            return Results.Ok(memberTeams
-                .Where(team => tokenTeamId is null || team.Id == tokenTeamId)
-                .Select(team => new TeamApiModel(team.Id, team.Name)));
+            var tokenOrganisationId = GetTokenOrganisationId(context);
+            var memberOrganisations = await organisations.ListForMemberAsync(accountId.Value, context.RequestAborted);
+            return Results.Ok(memberOrganisations
+                .Where(organisation => tokenOrganisationId is null || organisation.Id == tokenOrganisationId)
+                .Select(organisation => new OrganisationApiModel(organisation.Id, organisation.Name)));
         });
 
-        api.MapGet("/teams/{teamId:guid}", async (
-            Guid teamId,
+        api.MapGet("/organisations/{organisationId:guid}", async (
+            Guid organisationId,
             HttpContext context,
-            GetTeamOverviewHandler handler) =>
+            GetOrganisationOverviewHandler handler) =>
         {
             if (GetAccountId(context) is not { } accountId)
             {
                 return Results.Unauthorized();
             }
 
-            if (!HasPermission(context, IntegrationTokenPermissions.TeamRead))
+            if (!HasPermission(context, IntegrationTokenPermissions.OrganisationRead))
             {
                 return Results.StatusCode(StatusCodes.Status403Forbidden);
             }
 
-            if (!TokenAllowsTeam(context, teamId))
+            if (!TokenAllowsOrganisation(context, organisationId))
             {
                 return Results.NotFound();
             }
 
             return await ExecuteSafely(async () =>
             {
-                var overview = await handler.HandleAsync(accountId, teamId, context.RequestAborted);
+                var overview = await handler.HandleAsync(accountId, organisationId, context.RequestAborted);
                 return Results.Ok(new
                 {
-                    Team = new TeamApiModel(overview.Team.Id, overview.Team.Name),
+                    Organisation = new OrganisationApiModel(overview.Organisation.Id, overview.Organisation.Name),
                     Workspaces = overview.Workspaces.Select(ToApiModel)
                 });
             });
         });
 
-        api.MapPost("/teams", async (
-            CreateTeamRequest request,
+        api.MapPost("/organisations", async (
+            CreateOrganisationRequest request,
             HttpContext context,
-            CreateTeamHandler handler) =>
+            CreateOrganisationHandler handler) =>
         {
             if (GetAccountId(context) is not { } accountId)
             {
@@ -117,16 +117,16 @@ public static class ApiEndpointRegistration
 
             return await ExecuteSafely(async () =>
             {
-                var team = await handler.HandleAsync(new CreateTeamCommand(accountId, request.Name), context.RequestAborted);
-                return Results.Created($"/api/v1/teams/{team.Id}", new TeamApiModel(team.Id, team.Name));
+                var organisation = await handler.HandleAsync(new CreateOrganisationCommand(accountId, request.Name), context.RequestAborted);
+                return Results.Created($"/api/v1/organisations/{organisation.Id}", new OrganisationApiModel(organisation.Id, organisation.Name));
             });
         }).RequireAuthorization("LocalAccount");
 
-        api.MapPost("/teams/{teamId:guid}/members", async (
-            Guid teamId,
+        api.MapPost("/organisations/{organisationId:guid}/members", async (
+            Guid organisationId,
             AddMemberRequest request,
             HttpContext context,
-            AddTeamMemberHandler handler) =>
+            AddOrganisationMemberHandler handler) =>
         {
             if (GetAccountId(context) is not { } accountId)
             {
@@ -136,14 +136,14 @@ public static class ApiEndpointRegistration
             return await ExecuteSafely(async () =>
             {
                 await handler.HandleAsync(
-                    new AddTeamMemberCommand(accountId, teamId, request.AccountId),
+                    new AddOrganisationMemberCommand(accountId, organisationId, request.AccountId),
                     context.RequestAborted);
                 return Results.NoContent();
             });
         }).RequireAuthorization("LocalAccount");
 
-        api.MapPost("/teams/{teamId:guid}/workspaces", async (
-            Guid teamId,
+        api.MapPost("/organisations/{organisationId:guid}/workspaces", async (
+            Guid organisationId,
             CreateWorkspaceRequest request,
             HttpContext context,
             CreateWorkspaceHandler handler) =>
@@ -156,7 +156,7 @@ public static class ApiEndpointRegistration
             return await ExecuteSafely(async () =>
             {
                 var workspace = await handler.HandleAsync(
-                    new CreateWorkspaceCommand(accountId, teamId, request.Name),
+                    new CreateWorkspaceCommand(accountId, organisationId, request.Name),
                     context.RequestAborted);
                 return Results.Created($"/api/v1/workspaces/{workspace.Id}", ToApiModel(workspace));
             });
@@ -351,8 +351,8 @@ public static class ApiEndpointRegistration
             }
 
             var tasks = await handler.HandleAsync(accountId, context.RequestAborted);
-            var tokenTeamId = GetTokenTeamId(context);
-            return Results.Ok(tasks.Where(task => tokenTeamId is null || task.TeamId == tokenTeamId));
+            var tokenOrganisationId = GetTokenOrganisationId(context);
+            return Results.Ok(tasks.Where(task => tokenOrganisationId is null || task.OrganisationId == tokenOrganisationId));
         });
 
         api.MapPost("/projects/{projectId:guid}/tasks", async (
@@ -454,10 +454,10 @@ public static class ApiEndpointRegistration
             });
         });
 
-        var tokenRoutes = endpoints.MapGroup("/api/v1/teams/{teamId:guid}/integration-tokens")
+        var tokenRoutes = endpoints.MapGroup("/api/v1/organisations/{organisationId:guid}/integration-tokens")
             .RequireAuthorization("LocalAccount");
         tokenRoutes.MapGet("/", async (
-            Guid teamId,
+            Guid organisationId,
             HttpContext context,
             ListIntegrationTokensHandler handler) =>
         {
@@ -467,10 +467,10 @@ public static class ApiEndpointRegistration
             }
 
             return await ExecuteSafely(async () =>
-                Results.Ok(await handler.HandleAsync(accountId, teamId, context.RequestAborted)));
+                Results.Ok(await handler.HandleAsync(accountId, organisationId, context.RequestAborted)));
         });
         tokenRoutes.MapPost("/", async (
-            Guid teamId,
+            Guid organisationId,
             IssueIntegrationTokenRequest request,
             HttpContext context,
             IssueIntegrationTokenHandler handler) =>
@@ -483,14 +483,14 @@ public static class ApiEndpointRegistration
             return await ExecuteSafely(async () =>
             {
                 var issued = await handler.HandleAsync(
-                    new IssueIntegrationTokenCommand(accountId, teamId, request.Name, request.Permissions),
+                    new IssueIntegrationTokenCommand(accountId, organisationId, request.Name, request.Permissions),
                     context.RequestAborted);
                 context.Response.Headers.CacheControl = "no-store";
-                return Results.Created($"/api/v1/teams/{teamId}/integration-tokens/{issued.Token.Id}", issued);
+                return Results.Created($"/api/v1/organisations/{organisationId}/integration-tokens/{issued.Token.Id}", issued);
             });
         });
         tokenRoutes.MapPost("/{tokenId:guid}/revoke", async (
-            Guid teamId,
+            Guid organisationId,
             Guid tokenId,
             HttpContext context,
             RevokeIntegrationTokenHandler handler) =>
@@ -503,7 +503,7 @@ public static class ApiEndpointRegistration
             return await ExecuteSafely(async () =>
             {
                 var revoked = await handler.HandleAsync(
-                    new RevokeIntegrationTokenCommand(accountId, teamId, tokenId),
+                    new RevokeIntegrationTokenCommand(accountId, organisationId, tokenId),
                     context.RequestAborted);
                 return revoked ? Results.NoContent() : Results.NotFound();
             });
@@ -536,28 +536,28 @@ public static class ApiEndpointRegistration
             (((IntegrationTokenPermissions)permissions & permission) == permission);
     }
 
-    private static Guid? GetTokenTeamId(HttpContext context)
+    private static Guid? GetTokenOrganisationId(HttpContext context)
     {
-        var value = GetTokenIdentity(context)?.FindFirst(IntegrationTokenDefaults.TeamIdClaim)?.Value;
-        return Guid.TryParse(value, out var teamId) ? teamId : null;
+        var value = GetTokenIdentity(context)?.FindFirst(IntegrationTokenDefaults.OrganisationIdClaim)?.Value;
+        return Guid.TryParse(value, out var organisationId) ? organisationId : null;
     }
 
-    private static bool TokenAllowsTeam(HttpContext context, Guid teamId) =>
-        GetTokenIdentity(context) is null || GetTokenTeamId(context) == teamId;
+    private static bool TokenAllowsOrganisation(HttpContext context, Guid organisationId) =>
+        GetTokenIdentity(context) is null || GetTokenOrganisationId(context) == organisationId;
 
     private static async Task<bool> TokenAllowsWorkspaceAsync(
         HttpContext context,
         Guid workspaceId,
         IWorkspaceRepository workspaces)
     {
-        var tokenTeamId = GetTokenTeamId(context);
+        var tokenOrganisationId = GetTokenOrganisationId(context);
         if (GetTokenIdentity(context) is null)
         {
             return true;
         }
 
         var workspace = await workspaces.GetByIdAsync(workspaceId, context.RequestAborted);
-        return workspace is not null && workspace.TeamId == tokenTeamId;
+        return workspace is not null && workspace.OrganisationId == tokenOrganisationId;
     }
 
     private static async Task<bool> TokenAllowsProjectAsync(
@@ -566,7 +566,7 @@ public static class ApiEndpointRegistration
         IProjectRepository projects,
         IWorkspaceRepository workspaces)
     {
-        var tokenTeamId = GetTokenTeamId(context);
+        var tokenOrganisationId = GetTokenOrganisationId(context);
         if (GetTokenIdentity(context) is null)
         {
             return true;
@@ -579,7 +579,7 @@ public static class ApiEndpointRegistration
         }
 
         var workspace = await workspaces.GetByIdAsync(project.WorkspaceId, context.RequestAborted);
-        return workspace is not null && workspace.TeamId == tokenTeamId;
+        return workspace is not null && workspace.OrganisationId == tokenOrganisationId;
     }
 
     private static ClaimsIdentity? GetTokenIdentity(HttpContext context) =>
@@ -587,9 +587,9 @@ public static class ApiEndpointRegistration
             identity.AuthenticationType == IntegrationTokenDefaults.Scheme &&
             identity.HasClaim(claim => claim.Type == IntegrationTokenDefaults.TokenIdClaim));
 
-    private static TeamApiModel ToApiModel(Team team) => new(team.Id, team.Name);
+    private static OrganisationApiModel ToApiModel(Organisation organisation) => new(organisation.Id, organisation.Name);
 
-    private static WorkspaceApiModel ToApiModel(Workspace workspace) => new(workspace.Id, workspace.TeamId, workspace.Name);
+    private static WorkspaceApiModel ToApiModel(Workspace workspace) => new(workspace.Id, workspace.OrganisationId, workspace.Name);
 
     private static ProjectApiModel ToApiModel(Project project) => new(project.Id, project.WorkspaceId, project.Name);
 
@@ -610,7 +610,7 @@ public static class ApiEndpointRegistration
             return await action();
         }
         catch (Exception exception) when (
-            exception is ProjectAccessDeniedException or TeamAccessDeniedException or AccountNotFoundException or KeyNotFoundException)
+            exception is ProjectAccessDeniedException or OrganisationAccessDeniedException or AccountNotFoundException or KeyNotFoundException)
         {
             return Results.NotFound();
         }

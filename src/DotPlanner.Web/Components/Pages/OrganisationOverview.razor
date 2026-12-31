@@ -1,25 +1,25 @@
-@page "/teams/{TeamId:guid}"
+@page "/organisations/{OrganisationId:guid}"
 @attribute [Authorize]
 @inject AuthenticationStateProvider AuthenticationStateProvider
-@inject GetTeamOverviewHandler TeamQuery
+@inject GetOrganisationOverviewHandler OrganisationQuery
 @inject CreateWorkspaceHandler WorkspaceCreator
 
-<PageTitle>Team · DotPlanner</PageTitle>
+<PageTitle>Organisation · DotPlanner</PageTitle>
 
 @if (_overview is null)
 {
-    <h1>Team unavailable</h1>
-    <p>This Team does not exist or you do not have access to it.</p>
-    <a href="/teams">Back to Teams</a>
+    <h1>Organisation unavailable</h1>
+    <p>This Organisation does not exist or you do not have access to it.</p>
+    <a href="/organisations">Back to Organisations</a>
 }
 else
 {
-    <p><a href="/teams">All Teams</a></p>
-    <h1>@_overview.Team.Name</h1>
+    <p><a href="/organisations">All Organisations</a></p>
+    <h1>@_overview.Organisation.Name</h1>
     <h2>Workspaces</h2>
     @if (_overview.Workspaces.Count == 0)
     {
-        <p>No Workspaces are available to you in this Team.</p>
+        <p>No Workspaces are available to you in this Organisation.</p>
     }
     else
     {
@@ -31,7 +31,7 @@ else
         </ul>
     }
 
-    @if (_overview.Team.IsAdministrator(_accountId))
+    @if (_overview.Organisation.IsAdministrator(_accountId))
     {
         <h2>Create a Workspace</h2>
         <EditForm Model="_form" OnValidSubmit="CreateWorkspaceAsync">
@@ -51,9 +51,9 @@ else
 
 @code {
     [Parameter]
-    public Guid TeamId { get; set; }
+    public Guid OrganisationId { get; set; }
 
-    private DotPlanner.Application.Queries.TeamOverview? _overview;
+    private DotPlanner.Application.Queries.OrganisationOverview? _overview;
     private Guid _accountId;
     private readonly WorkspaceForm _form = new();
     private string? _error;
@@ -63,7 +63,7 @@ else
         _accountId = await GetAccountIdAsync();
         try
         {
-            _overview = await TeamQuery.HandleAsync(_accountId, TeamId);
+            _overview = await OrganisationQuery.HandleAsync(_accountId, OrganisationId);
         }
         catch (ProjectAccessDeniedException)
         {
@@ -75,12 +75,12 @@ else
     {
         try
         {
-            await WorkspaceCreator.HandleAsync(new CreateWorkspaceCommand(_accountId, TeamId, _form.Name));
+            await WorkspaceCreator.HandleAsync(new CreateWorkspaceCommand(_accountId, OrganisationId, _form.Name));
             _form.Name = string.Empty;
             _error = null;
-            _overview = await TeamQuery.HandleAsync(_accountId, TeamId);
+            _overview = await OrganisationQuery.HandleAsync(_accountId, OrganisationId);
         }
-        catch (Exception exception) when (exception is ArgumentException or TeamAccessDeniedException)
+        catch (Exception exception) when (exception is ArgumentException or OrganisationAccessDeniedException)
         {
             _error = exception.Message;
         }

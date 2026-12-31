@@ -6,22 +6,22 @@ namespace DotPlanner.Application.Commands;
 
 public sealed record IssueIntegrationTokenCommand(
     Guid AccountId,
-    Guid TeamId,
+    Guid OrganisationId,
     string Name,
     IntegrationTokenPermissions Permissions);
 
-public sealed record RevokeIntegrationTokenCommand(Guid AccountId, Guid TeamId, Guid TokenId);
+public sealed record RevokeIntegrationTokenCommand(Guid AccountId, Guid OrganisationId, Guid TokenId);
 
-public sealed class IssueIntegrationTokenHandler(ITeamRepository teams, IIntegrationTokenService tokens)
+public sealed class IssueIntegrationTokenHandler(IOrganisationRepository organisations, IIntegrationTokenService tokens)
 {
     public async Task<IssuedIntegrationToken> HandleAsync(
         IssueIntegrationTokenCommand command,
         CancellationToken cancellationToken = default)
     {
-        var team = await teams.GetByIdAsync(command.TeamId, cancellationToken);
-        if (team is null || !team.IsAdministrator(command.AccountId))
+        var organisation = await organisations.GetByIdAsync(command.OrganisationId, cancellationToken);
+        if (organisation is null || !organisation.IsAdministrator(command.AccountId))
         {
-            throw new TeamAccessDeniedException();
+            throw new OrganisationAccessDeniedException();
         }
 
         ArgumentException.ThrowIfNullOrWhiteSpace(command.Name);
@@ -30,7 +30,7 @@ public sealed class IssueIntegrationTokenHandler(ITeamRepository teams, IIntegra
             throw new ArgumentOutOfRangeException(nameof(command.Name), "Token name cannot exceed 200 characters.");
         }
         const IntegrationTokenPermissions allPermissions =
-            IntegrationTokenPermissions.TeamRead |
+            IntegrationTokenPermissions.OrganisationRead |
             IntegrationTokenPermissions.WorkspaceRead |
             IntegrationTokenPermissions.ProjectRead |
             IntegrationTokenPermissions.TaskRead |
@@ -41,7 +41,7 @@ public sealed class IssueIntegrationTokenHandler(ITeamRepository teams, IIntegra
         }
 
         return await tokens.IssueAsync(
-            team.Id,
+            organisation.Id,
             command.AccountId,
             command.Name.Trim(),
             command.Permissions,
@@ -49,35 +49,35 @@ public sealed class IssueIntegrationTokenHandler(ITeamRepository teams, IIntegra
     }
 }
 
-public sealed class ListIntegrationTokensHandler(ITeamRepository teams, IIntegrationTokenService tokens)
+public sealed class ListIntegrationTokensHandler(IOrganisationRepository organisations, IIntegrationTokenService tokens)
 {
     public async Task<IReadOnlyList<IntegrationTokenSummary>> HandleAsync(
         Guid accountId,
-        Guid teamId,
+        Guid organisationId,
         CancellationToken cancellationToken = default)
     {
-        var team = await teams.GetByIdAsync(teamId, cancellationToken);
-        if (team is null || !team.IsAdministrator(accountId))
+        var organisation = await organisations.GetByIdAsync(organisationId, cancellationToken);
+        if (organisation is null || !organisation.IsAdministrator(accountId))
         {
-            throw new TeamAccessDeniedException();
+            throw new OrganisationAccessDeniedException();
         }
 
-        return await tokens.ListForTeamAsync(teamId, cancellationToken);
+        return await tokens.ListForOrganisationAsync(organisationId, cancellationToken);
     }
 }
 
-public sealed class RevokeIntegrationTokenHandler(ITeamRepository teams, IIntegrationTokenService tokens)
+public sealed class RevokeIntegrationTokenHandler(IOrganisationRepository organisations, IIntegrationTokenService tokens)
 {
     public async Task<bool> HandleAsync(
         RevokeIntegrationTokenCommand command,
         CancellationToken cancellationToken = default)
     {
-        var team = await teams.GetByIdAsync(command.TeamId, cancellationToken);
-        if (team is null || !team.IsAdministrator(command.AccountId))
+        var organisation = await organisations.GetByIdAsync(command.OrganisationId, cancellationToken);
+        if (organisation is null || !organisation.IsAdministrator(command.AccountId))
         {
-            throw new TeamAccessDeniedException();
+            throw new OrganisationAccessDeniedException();
         }
 
-        return await tokens.RevokeAsync(command.TeamId, command.TokenId, cancellationToken);
+        return await tokens.RevokeAsync(command.OrganisationId, command.TokenId, cancellationToken);
     }
 }

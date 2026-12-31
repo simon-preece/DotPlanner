@@ -11,7 +11,7 @@ public static class IntegrationTokenDefaults
 {
     public const string Scheme = "DotPlannerIntegrationToken";
     public const string TokenIdClaim = "dotplanner_token_id";
-    public const string TeamIdClaim = "dotplanner_team_id";
+    public const string OrganisationIdClaim = "dotplanner_organisation_id";
     public const string PermissionsClaim = "dotplanner_token_permissions";
 }
 
@@ -43,7 +43,7 @@ public sealed class IntegrationTokenAuthenticationHandler(
             new Claim(ClaimTypes.NameIdentifier, token.CreatedByAccountId.ToString()),
             new Claim(ClaimTypes.Name, token.Name),
             new Claim(IntegrationTokenDefaults.TokenIdClaim, token.Id.ToString()),
-            new Claim(IntegrationTokenDefaults.TeamIdClaim, token.TeamId.ToString()),
+            new Claim(IntegrationTokenDefaults.OrganisationIdClaim, token.OrganisationId.ToString()),
             new Claim(IntegrationTokenDefaults.PermissionsClaim, ((int)token.Permissions).ToString())
         };
         var identity = new ClaimsIdentity(claims, Scheme.Name);

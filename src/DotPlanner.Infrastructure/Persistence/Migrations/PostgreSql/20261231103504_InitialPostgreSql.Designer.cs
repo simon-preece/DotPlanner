@@ -12,8 +12,8 @@ using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 namespace DotPlanner.Infrastructure.Persistence.Migrations.PostgreSql
 {
     [DbContext(typeof(PostgreSqlDotPlannerDbContext))]
-    [Migration("20261230112315_AddIntegrationTokens")]
-    partial class AddIntegrationTokens
+    [Migration("20261231103504_InitialPostgreSql")]
+    partial class InitialPostgreSql
     {
         /// <inheritdoc />
         protected override void BuildTargetModel(ModelBuilder modelBuilder)
@@ -112,14 +112,14 @@ namespace DotPlanner.Infrastructure.Persistence.Migrations.PostgreSql
                         .HasMaxLength(200)
                         .HasColumnType("character varying(200)");
 
+                    b.Property<Guid>("OrganisationId")
+                        .HasColumnType("uuid");
+
                     b.Property<int>("Permissions")
                         .HasColumnType("integer");
 
                     b.Property<DateTimeOffset?>("RevokedAt")
                         .HasColumnType("timestamp with time zone");
-
-                    b.Property<Guid>("TeamId")
-                        .HasColumnType("uuid");
 
                     b.Property<string>("TokenHash")
                         .IsRequired()
@@ -130,12 +130,49 @@ namespace DotPlanner.Infrastructure.Persistence.Migrations.PostgreSql
 
                     b.HasIndex("CreatedByAccountId");
 
-                    b.HasIndex("TeamId");
+                    b.HasIndex("OrganisationId");
 
                     b.HasIndex("TokenHash")
                         .IsUnique();
 
                     b.ToTable("IntegrationTokens", (string)null);
+                });
+
+            modelBuilder.Entity("DotPlanner.Infrastructure.Persistence.OrganisationMembershipRecord", b =>
+                {
+                    b.Property<Guid>("OrganisationId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("AccountId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("JoinedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("Role")
+                        .HasColumnType("integer");
+
+                    b.HasKey("OrganisationId", "AccountId");
+
+                    b.HasIndex("AccountId");
+
+                    b.ToTable("OrganisationMemberships", (string)null);
+                });
+
+            modelBuilder.Entity("DotPlanner.Infrastructure.Persistence.OrganisationRecord", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("Organisations", (string)null);
                 });
 
             modelBuilder.Entity("DotPlanner.Infrastructure.Persistence.ProjectRecord", b =>
@@ -214,43 +251,6 @@ namespace DotPlanner.Infrastructure.Persistence.Migrations.PostgreSql
                     b.ToTable("Tasks", (string)null);
                 });
 
-            modelBuilder.Entity("DotPlanner.Infrastructure.Persistence.TeamMembershipRecord", b =>
-                {
-                    b.Property<Guid>("TeamId")
-                        .HasColumnType("uuid");
-
-                    b.Property<Guid>("AccountId")
-                        .HasColumnType("uuid");
-
-                    b.Property<DateTimeOffset>("JoinedAt")
-                        .HasColumnType("timestamp with time zone");
-
-                    b.Property<int>("Role")
-                        .HasColumnType("integer");
-
-                    b.HasKey("TeamId", "AccountId");
-
-                    b.HasIndex("AccountId");
-
-                    b.ToTable("TeamMemberships", (string)null);
-                });
-
-            modelBuilder.Entity("DotPlanner.Infrastructure.Persistence.TeamRecord", b =>
-                {
-                    b.Property<Guid>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("uuid");
-
-                    b.Property<string>("Name")
-                        .IsRequired()
-                        .HasMaxLength(200)
-                        .HasColumnType("character varying(200)");
-
-                    b.HasKey("Id");
-
-                    b.ToTable("Teams", (string)null);
-                });
-
             modelBuilder.Entity("DotPlanner.Infrastructure.Persistence.WorkspaceMembershipRecord", b =>
                 {
                     b.Property<Guid>("WorkspaceId")
@@ -277,12 +277,12 @@ namespace DotPlanner.Infrastructure.Persistence.Migrations.PostgreSql
                         .HasMaxLength(200)
                         .HasColumnType("character varying(200)");
 
-                    b.Property<Guid>("TeamId")
+                    b.Property<Guid>("OrganisationId")
                         .HasColumnType("uuid");
 
                     b.HasKey("Id");
 
-                    b.HasIndex("TeamId");
+                    b.HasIndex("OrganisationId");
 
                     b.ToTable("Workspaces", (string)null);
                 });
@@ -425,9 +425,24 @@ namespace DotPlanner.Infrastructure.Persistence.Migrations.PostgreSql
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
-                    b.HasOne("DotPlanner.Infrastructure.Persistence.TeamRecord", null)
+                    b.HasOne("DotPlanner.Infrastructure.Persistence.OrganisationRecord", null)
                         .WithMany()
-                        .HasForeignKey("TeamId")
+                        .HasForeignKey("OrganisationId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("DotPlanner.Infrastructure.Persistence.OrganisationMembershipRecord", b =>
+                {
+                    b.HasOne("DotPlanner.Infrastructure.Identity.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("AccountId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("DotPlanner.Infrastructure.Persistence.OrganisationRecord", null)
+                        .WithMany("Memberships")
+                        .HasForeignKey("OrganisationId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });
@@ -472,21 +487,6 @@ namespace DotPlanner.Infrastructure.Persistence.Migrations.PostgreSql
                         .IsRequired();
                 });
 
-            modelBuilder.Entity("DotPlanner.Infrastructure.Persistence.TeamMembershipRecord", b =>
-                {
-                    b.HasOne("DotPlanner.Infrastructure.Identity.ApplicationUser", null)
-                        .WithMany()
-                        .HasForeignKey("AccountId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
-
-                    b.HasOne("DotPlanner.Infrastructure.Persistence.TeamRecord", null)
-                        .WithMany("Memberships")
-                        .HasForeignKey("TeamId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
-                });
-
             modelBuilder.Entity("DotPlanner.Infrastructure.Persistence.WorkspaceMembershipRecord", b =>
                 {
                     b.HasOne("DotPlanner.Infrastructure.Identity.ApplicationUser", null)
@@ -504,13 +504,13 @@ namespace DotPlanner.Infrastructure.Persistence.Migrations.PostgreSql
 
             modelBuilder.Entity("DotPlanner.Infrastructure.Persistence.WorkspaceRecord", b =>
                 {
-                    b.HasOne("DotPlanner.Infrastructure.Persistence.TeamRecord", "Team")
+                    b.HasOne("DotPlanner.Infrastructure.Persistence.OrganisationRecord", "Organisation")
                         .WithMany("Workspaces")
-                        .HasForeignKey("TeamId")
+                        .HasForeignKey("OrganisationId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
-                    b.Navigation("Team");
+                    b.Navigation("Organisation");
                 });
 
             modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityRoleClaim<System.Guid>", b =>
@@ -564,18 +564,18 @@ namespace DotPlanner.Infrastructure.Persistence.Migrations.PostgreSql
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("DotPlanner.Infrastructure.Persistence.OrganisationRecord", b =>
+                {
+                    b.Navigation("Memberships");
+
+                    b.Navigation("Workspaces");
+                });
+
             modelBuilder.Entity("DotPlanner.Infrastructure.Persistence.ProjectRecord", b =>
                 {
                     b.Navigation("Restrictions");
 
                     b.Navigation("Tasks");
-                });
-
-            modelBuilder.Entity("DotPlanner.Infrastructure.Persistence.TeamRecord", b =>
-                {
-                    b.Navigation("Memberships");
-
-                    b.Navigation("Workspaces");
                 });
 
             modelBuilder.Entity("DotPlanner.Infrastructure.Persistence.WorkspaceRecord", b =>

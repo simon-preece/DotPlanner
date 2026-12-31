@@ -7,13 +7,13 @@ using Microsoft.EntityFrameworkCore;
 
 namespace DotPlanner.Infrastructure.Persistence;
 
-public sealed class EfIntegrationTokenService(DotPlannerDbContext context, ITeamRepository teams)
+public sealed class EfIntegrationTokenService(DotPlannerDbContext context, IOrganisationRepository organisations)
     : IIntegrationTokenService
 {
     private const string TokenPrefix = "dpt_";
 
     public async Task<IssuedIntegrationToken> IssueAsync(
-        Guid teamId,
+        Guid organisationId,
         Guid createdByAccountId,
         string name,
         IntegrationTokenPermissions permissions,
@@ -24,7 +24,7 @@ public sealed class EfIntegrationTokenService(DotPlannerDbContext context, ITeam
         var record = new IntegrationTokenRecord
         {
             Id = Guid.NewGuid(),
-            TeamId = teamId,
+            OrganisationId = organisationId,
             CreatedByAccountId = createdByAccountId,
             Name = name,
             TokenHash = Hash(secret),
@@ -56,38 +56,38 @@ public sealed class EfIntegrationTokenService(DotPlannerDbContext context, ITeam
             return null;
         }
 
-        var team = await teams.GetByIdAsync(record.TeamId, cancellationToken);
-        if (team is null || !team.IsMember(record.CreatedByAccountId))
+        var organisation = await organisations.GetByIdAsync(record.OrganisationId, cancellationToken);
+        if (organisation is null || !organisation.IsMember(record.CreatedByAccountId))
         {
             return null;
         }
 
         return new ValidatedIntegrationToken(
             record.Id,
-            record.TeamId,
+            record.OrganisationId,
             record.CreatedByAccountId,
             record.Name,
             (IntegrationTokenPermissions)record.Permissions);
     }
 
-    public async Task<IReadOnlyList<IntegrationTokenSummary>> ListForTeamAsync(
-        Guid teamId,
+    public async Task<IReadOnlyList<IntegrationTokenSummary>> ListForOrganisationAsync(
+        Guid organisationId,
         CancellationToken cancellationToken = default)
     {
         var records = await context.IntegrationTokens.AsNoTracking()
-            .Where(token => token.TeamId == teamId)
+            .Where(token => token.OrganisationId == organisationId)
             .OrderBy(token => token.CreatedAt)
             .ToArrayAsync(cancellationToken);
         return records.Select(ToSummary).ToArray();
     }
 
     public async Task<bool> RevokeAsync(
-        Guid teamId,
+        Guid organisationId,
         Guid tokenId,
         CancellationToken cancellationToken = default)
     {
         var record = await context.IntegrationTokens
-            .SingleOrDefaultAsync(token => token.TeamId == teamId && token.Id == tokenId, cancellationToken);
+            .SingleOrDefaultAsync(token => token.OrganisationId == organisationId && token.Id == tokenId, cancellationToken);
         if (record is null)
         {
             return false;
@@ -101,7 +101,7 @@ public sealed class EfIntegrationTokenService(DotPlannerDbContext context, ITeam
     private static IntegrationTokenSummary ToSummary(IntegrationTokenRecord record) =>
         new(
             record.Id,
-            record.TeamId,
+            record.OrganisationId,
             record.CreatedByAccountId,
             record.Name,
             (IntegrationTokenPermissions)record.Permissions,

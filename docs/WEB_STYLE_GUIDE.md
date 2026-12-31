@@ -4,10 +4,10 @@ This guide defines the presentation and interaction standard for the DotPlanner 
 
 ## Product Experience
 
-- Make the hierarchy (`Team → Workspace → Project → Board`) visible and keep the user's current location clear.
+- Make the hierarchy (`Organisation → Workspace → Project → Board`) visible and keep the user's current location clear.
 - Favor a calm, information-dense project-management interface. Prioritize task names, status, ownership, and next actions over decoration.
 - Use consistent page structure: one page-level heading, a short optional context line, the primary action near the relevant content, then the main content area.
-- Prefer plain language and sentence case for labels, buttons, headings, and empty-state messages. Use the product terms `Team`, `Workspace`, `Project`, and `Task` consistently.
+- Prefer plain language and sentence case for labels, buttons, headings, and empty-state messages. Use the product terms `Organisation`, `Workspace`, `Project`, and `Task` consistently.
 - Do not hide important content or access failures behind decorative UI. Explain what happened and provide a safe next step where possible.
 
 ## Visual Foundation
@@ -85,7 +85,7 @@ This guide defines the presentation and interaction standard for the DotPlanner 
 
 ### Navigation and hierarchy
 
-- Identify the current Team/Workspace/Project context in page titles or breadcrumbs where the user could otherwise lose orientation.
+- Identify the current Organisation/Workspace/Project context in page titles or breadcrumbs where the user could otherwise lose orientation.
 - Mark the active navigation item semantically (for example, `aria-current="page"`) and provide a clear route back to the parent context.
 - Keep account actions separate from project/workspace navigation and make signed-in versus signed-out options unambiguous.
 
@@ -108,7 +108,7 @@ This guide defines the presentation and interaction standard for the DotPlanner 
 ## Content and Naming
 
 - Use concise labels that describe the object or action. Button text should state the result (`Add Task`, `Move to Done`) rather than a generic event (`Click`, `Go`).
-- Use sentence case. Capitalize product nouns consistently as `Team`, `Workspace`, `Project`, and `Task`; use lowercase generic UI terms such as “sign in” in prose.
+- Use sentence case. Capitalize product nouns consistently as `Organisation`, `Workspace`, `Project`, and `Task`; use lowercase generic UI terms such as “sign in” in prose.
 - Format dates and times using the user's culture when displayed. Do not expose raw GUIDs, enum identifiers, or database terminology as routine user-facing content.
 - Error messages should be factual and actionable without revealing whether a protected object exists to an unauthorized user.
 

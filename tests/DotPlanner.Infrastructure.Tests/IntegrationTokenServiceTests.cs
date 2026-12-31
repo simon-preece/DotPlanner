@@ -12,32 +12,32 @@ public sealed class IntegrationTokenServiceTests
     public async Task TokenIsStoredAsAHashAndCanBeValidatedAndRevoked()
     {
         var accountId = Guid.NewGuid();
-        var teamId = Guid.NewGuid();
+        var organisationId = Guid.NewGuid();
         var options = new DbContextOptionsBuilder<TestDatabaseContext>()
             .UseInMemoryDatabase(Guid.NewGuid().ToString())
             .Options;
         await using var context = new TestDatabaseContext(options);
         context.Users.Add(new ApplicationUser { Id = accountId, UserName = "admin@example.test" });
-        context.Teams.Add(new TeamRecord
+        context.Organisations.Add(new OrganisationRecord
         {
-            Id = teamId,
-            Name = "Team",
+            Id = organisationId,
+            Name = "Organisation",
             Memberships =
             [
-                new TeamMembershipRecord
+                new OrganisationMembershipRecord
                 {
-                    TeamId = teamId,
+                    OrganisationId = organisationId,
                     AccountId = accountId,
-                    Role = (int)TeamRole.Administrator,
+                    Role = (int)OrganisationRole.Administrator,
                     JoinedAt = DateTimeOffset.UtcNow
                 }
             ]
         });
         await context.SaveChangesAsync();
 
-        var service = new EfIntegrationTokenService(context, new EfTeamRepository(context));
+        var service = new EfIntegrationTokenService(context, new EfOrganisationRepository(context));
         var issued = await service.IssueAsync(
-            teamId,
+            organisationId,
             accountId,
             "Automation",
             IntegrationTokenPermissions.TaskRead | IntegrationTokenPermissions.TaskWrite);
@@ -49,7 +49,7 @@ public sealed class IntegrationTokenServiceTests
         Assert.NotNull(await service.ValidateAsync(issued.Secret));
         Assert.Null(await service.ValidateAsync(issued.Secret + "invalid"));
 
-        Assert.True(await service.RevokeAsync(teamId, issued.Token.Id));
+        Assert.True(await service.RevokeAsync(organisationId, issued.Token.Id));
         Assert.Null(await service.ValidateAsync(issued.Secret));
     }
 

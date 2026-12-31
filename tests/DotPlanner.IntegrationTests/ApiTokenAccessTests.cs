@@ -24,12 +24,12 @@ namespace DotPlanner.IntegrationTests;
 public sealed class ApiTokenAccessTests
 {
     [Fact]
-    public async Task ValidTeamTokenFiltersMyTasksByProjectVisibilityAndTeam()
+    public async Task ValidOrganisationTokenFiltersMyTasksByProjectVisibilityAndOrganisation()
     {
         var fixture = await CreateFixtureAsync();
         await using var app = fixture.App;
         using var client = fixture.Client;
-        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", "dpt_read_team_one");
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", "dpt_read_organisation_one");
 
         var response = await client.GetAsync("/api/v1/me/tasks");
 
@@ -38,7 +38,7 @@ public sealed class ApiTokenAccessTests
         var tasks = payload.RootElement.EnumerateArray().ToArray();
         var task = Assert.Single(tasks);
         Assert.Equal(fixture.VisibleTaskId, task.GetProperty("taskId").GetGuid());
-        Assert.Equal(fixture.TeamOneId, task.GetProperty("teamId").GetGuid());
+        Assert.Equal(fixture.OrganisationOneId, task.GetProperty("organisationId").GetGuid());
     }
 
     [Fact]
@@ -52,94 +52,94 @@ public sealed class ApiTokenAccessTests
         var invalidResponse = await client.GetAsync("/api/v1/me/tasks");
         Assert.Equal(HttpStatusCode.Unauthorized, invalidResponse.StatusCode);
 
-        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", "dpt_revoked_team_one");
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", "dpt_revoked_organisation_one");
         var revokedResponse = await client.GetAsync("/api/v1/me/tasks");
         Assert.Equal(HttpStatusCode.Unauthorized, revokedResponse.StatusCode);
     }
 
     [Fact]
-    public async Task TokenCannotReadOrWriteAnotherTeamsProjectOrExceedItsPermissions()
+    public async Task TokenCannotReadOrWriteAnotherOrganisationsProjectOrExceedItsPermissions()
     {
         var fixture = await CreateFixtureAsync();
         await using var app = fixture.App;
         using var client = fixture.Client;
-        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", "dpt_read_team_one");
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", "dpt_read_organisation_one");
 
-        var crossTeamRead = await client.GetAsync($"/api/v1/projects/{fixture.TeamTwoProjectId}/tasks");
-        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", "dpt_project_only_team_one");
-        var deniedBoardRead = await client.GetAsync($"/api/v1/projects/{fixture.TeamOneProjectId}/board");
-        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", "dpt_read_team_one");
+        var crossOrganisationRead = await client.GetAsync($"/api/v1/projects/{fixture.OrganisationTwoProjectId}/tasks");
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", "dpt_project_only_organisation_one");
+        var deniedBoardRead = await client.GetAsync($"/api/v1/projects/{fixture.OrganisationOneProjectId}/board");
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", "dpt_read_organisation_one");
         var deniedWrite = await client.PostAsJsonAsync(
-            $"/api/v1/projects/{fixture.TeamOneProjectId}/tasks",
+            $"/api/v1/projects/{fixture.OrganisationOneProjectId}/tasks",
             new CreateTaskRequest("Not permitted"));
 
-        Assert.Equal(HttpStatusCode.NotFound, crossTeamRead.StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, crossOrganisationRead.StatusCode);
         Assert.Equal(HttpStatusCode.Forbidden, deniedBoardRead.StatusCode);
         Assert.Equal(HttpStatusCode.Forbidden, deniedWrite.StatusCode);
 
-        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", "dpt_write_team_one");
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", "dpt_write_organisation_one");
         var created = await client.PostAsJsonAsync(
-            $"/api/v1/projects/{fixture.TeamOneProjectId}/tasks",
+            $"/api/v1/projects/{fixture.OrganisationOneProjectId}/tasks",
             new CreateTaskRequest("Created by integration"));
-        var crossTeamWrite = await client.PostAsJsonAsync(
-            $"/api/v1/projects/{fixture.TeamTwoProjectId}/tasks",
+        var crossOrganisationWrite = await client.PostAsJsonAsync(
+            $"/api/v1/projects/{fixture.OrganisationTwoProjectId}/tasks",
             new CreateTaskRequest("Must not be created"));
 
         Assert.Equal(HttpStatusCode.Created, created.StatusCode);
-        Assert.Equal(HttpStatusCode.NotFound, crossTeamWrite.StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, crossOrganisationWrite.StatusCode);
     }
 
     private static async Task<ApiFixture> CreateFixtureAsync()
     {
         var accountId = Guid.NewGuid();
         var otherAccountId = Guid.NewGuid();
-        var teamOne = new Team(Guid.NewGuid(), "Team one");
-        teamOne.AddMember(accountId, TeamRole.Administrator);
-        var teamTwo = new Team(Guid.NewGuid(), "Team two");
-        teamTwo.AddMember(accountId, TeamRole.Member);
+        var organisationOne = new Organisation(Guid.NewGuid(), "Organisation one");
+        organisationOne.AddMember(accountId, OrganisationRole.Administrator);
+        var organisationTwo = new Organisation(Guid.NewGuid(), "Organisation two");
+        organisationTwo.AddMember(accountId, OrganisationRole.Member);
 
-        var workspaceOne = new Workspace(Guid.NewGuid(), teamOne.Id, "Workspace one");
+        var workspaceOne = new Workspace(Guid.NewGuid(), organisationOne.Id, "Workspace one");
         workspaceOne.AddMember(accountId);
-        var workspaceTwo = new Workspace(Guid.NewGuid(), teamTwo.Id, "Workspace two");
+        var workspaceTwo = new Workspace(Guid.NewGuid(), organisationTwo.Id, "Workspace two");
         workspaceTwo.AddMember(accountId);
 
         var projectOne = new Project(Guid.NewGuid(), workspaceOne.Id, "Visible project");
         var restrictedProject = new Project(Guid.NewGuid(), workspaceOne.Id, "Restricted project");
         restrictedProject.RestrictAccessTo([otherAccountId]);
-        var projectTwo = new Project(Guid.NewGuid(), workspaceTwo.Id, "Other team project");
+        var projectTwo = new Project(Guid.NewGuid(), workspaceTwo.Id, "Other organisation project");
         var visibleTaskId = Guid.NewGuid();
         projectOne.Board.CreateTask(visibleTaskId, "Visible task", assigneeAccountId: accountId);
         restrictedProject.Board.CreateTask(Guid.NewGuid(), "Hidden task", assigneeAccountId: accountId);
-        projectTwo.Board.CreateTask(Guid.NewGuid(), "Other team task", assigneeAccountId: accountId);
+        projectTwo.Board.CreateTask(Guid.NewGuid(), "Other organisation task", assigneeAccountId: accountId);
 
-        var teamRepository = new FakeTeamRepository([teamOne, teamTwo]);
+        var organisationRepository = new FakeOrganisationRepository([organisationOne, organisationTwo]);
         var workspaceRepository = new FakeWorkspaceRepository([workspaceOne, workspaceTwo]);
         var projectRepository = new FakeProjectRepository([projectOne, restrictedProject, projectTwo]);
         var tokenService = new FakeIntegrationTokenService();
-        tokenService.Add("dpt_read_team_one", new ValidatedIntegrationToken(
-            Guid.NewGuid(), teamOne.Id, accountId, "Read token", IntegrationTokenPermissions.TaskRead));
-        tokenService.Add("dpt_write_team_one", new ValidatedIntegrationToken(
-            Guid.NewGuid(), teamOne.Id, accountId, "Write token", IntegrationTokenPermissions.TaskWrite));
-        tokenService.Add("dpt_project_only_team_one", new ValidatedIntegrationToken(
-            Guid.NewGuid(), teamOne.Id, accountId, "Project-only token", IntegrationTokenPermissions.ProjectRead));
-        tokenService.Add("dpt_revoked_team_one", new ValidatedIntegrationToken(
-            Guid.NewGuid(), teamOne.Id, accountId, "Revoked token", IntegrationTokenPermissions.TaskRead));
-        tokenService.RevokeSecret("dpt_revoked_team_one");
+        tokenService.Add("dpt_read_organisation_one", new ValidatedIntegrationToken(
+            Guid.NewGuid(), organisationOne.Id, accountId, "Read token", IntegrationTokenPermissions.TaskRead));
+        tokenService.Add("dpt_write_organisation_one", new ValidatedIntegrationToken(
+            Guid.NewGuid(), organisationOne.Id, accountId, "Write token", IntegrationTokenPermissions.TaskWrite));
+        tokenService.Add("dpt_project_only_organisation_one", new ValidatedIntegrationToken(
+            Guid.NewGuid(), organisationOne.Id, accountId, "Project-only token", IntegrationTokenPermissions.ProjectRead));
+        tokenService.Add("dpt_revoked_organisation_one", new ValidatedIntegrationToken(
+            Guid.NewGuid(), organisationOne.Id, accountId, "Revoked token", IntegrationTokenPermissions.TaskRead));
+        tokenService.RevokeSecret("dpt_revoked_organisation_one");
 
         var builder = WebApplication.CreateBuilder();
         builder.WebHost.UseTestServer();
-        builder.Services.AddSingleton<ITeamRepository>(teamRepository);
+        builder.Services.AddSingleton<IOrganisationRepository>(organisationRepository);
         builder.Services.AddSingleton<IWorkspaceRepository>(workspaceRepository);
         builder.Services.AddSingleton<IProjectRepository>(projectRepository);
         builder.Services.AddSingleton<IAccountDirectory, FakeAccountDirectory>();
         builder.Services.AddSingleton<IIntegrationTokenService>(tokenService);
         builder.Services.AddScoped<ProjectAccessResolver>();
-        builder.Services.AddScoped<GetTeamOverviewHandler>();
+        builder.Services.AddScoped<GetOrganisationOverviewHandler>();
         builder.Services.AddScoped<GetWorkspaceOverviewHandler>();
         builder.Services.AddScoped<GetProjectBoardHandler>();
         builder.Services.AddScoped<GetMyTasksHandler>();
-        builder.Services.AddScoped<CreateTeamHandler>();
-        builder.Services.AddScoped<AddTeamMemberHandler>();
+        builder.Services.AddScoped<CreateOrganisationHandler>();
+        builder.Services.AddScoped<AddOrganisationMemberHandler>();
         builder.Services.AddScoped<CreateWorkspaceHandler>();
         builder.Services.AddScoped<AddWorkspaceMemberHandler>();
         builder.Services.AddScoped<RemoveWorkspaceMemberHandler>();
@@ -178,26 +178,26 @@ public sealed class ApiTokenAccessTests
         app.UseAuthorization();
         app.MapDotPlannerApi();
         await app.StartAsync();
-        return new ApiFixture(app, app.GetTestClient(), teamOne.Id, projectOne.Id, projectTwo.Id, visibleTaskId);
+        return new ApiFixture(app, app.GetTestClient(), organisationOne.Id, projectOne.Id, projectTwo.Id, visibleTaskId);
     }
 
     private sealed record ApiFixture(
         WebApplication App,
         HttpClient Client,
-        Guid TeamOneId,
-        Guid TeamOneProjectId,
-        Guid TeamTwoProjectId,
+        Guid OrganisationOneId,
+        Guid OrganisationOneProjectId,
+        Guid OrganisationTwoProjectId,
         Guid VisibleTaskId);
 
-    private sealed class FakeTeamRepository(IReadOnlyList<Team> items) : ITeamRepository
+    private sealed class FakeOrganisationRepository(IReadOnlyList<Organisation> items) : IOrganisationRepository
     {
-        public Task<Team?> GetByIdAsync(Guid teamId, CancellationToken cancellationToken = default) =>
-            Task.FromResult(items.SingleOrDefault(team => team.Id == teamId));
+        public Task<Organisation?> GetByIdAsync(Guid organisationId, CancellationToken cancellationToken = default) =>
+            Task.FromResult(items.SingleOrDefault(organisation => organisation.Id == organisationId));
 
-        public Task<IReadOnlyList<Team>> ListForMemberAsync(Guid accountId, CancellationToken cancellationToken = default) =>
-            Task.FromResult<IReadOnlyList<Team>>(items.Where(team => team.IsMember(accountId)).ToArray());
+        public Task<IReadOnlyList<Organisation>> ListForMemberAsync(Guid accountId, CancellationToken cancellationToken = default) =>
+            Task.FromResult<IReadOnlyList<Organisation>>(items.Where(organisation => organisation.IsMember(accountId)).ToArray());
 
-        public Task SaveAsync(Team team, CancellationToken cancellationToken = default) => Task.CompletedTask;
+        public Task SaveAsync(Organisation organisation, CancellationToken cancellationToken = default) => Task.CompletedTask;
     }
 
     private sealed class FakeAccountDirectory : IAccountDirectory
@@ -211,8 +211,8 @@ public sealed class ApiTokenAccessTests
         public Task<Workspace?> GetByIdAsync(Guid workspaceId, CancellationToken cancellationToken = default) =>
             Task.FromResult(items.SingleOrDefault(workspace => workspace.Id == workspaceId));
 
-        public Task<IReadOnlyList<Workspace>> ListByTeamAsync(Guid teamId, CancellationToken cancellationToken = default) =>
-            Task.FromResult<IReadOnlyList<Workspace>>(items.Where(workspace => workspace.TeamId == teamId).ToArray());
+        public Task<IReadOnlyList<Workspace>> ListByOrganisationAsync(Guid organisationId, CancellationToken cancellationToken = default) =>
+            Task.FromResult<IReadOnlyList<Workspace>>(items.Where(workspace => workspace.OrganisationId == organisationId).ToArray());
 
         public Task SaveAsync(Workspace workspace, CancellationToken cancellationToken = default) => Task.CompletedTask;
     }
@@ -237,7 +237,7 @@ public sealed class ApiTokenAccessTests
         public void RevokeSecret(string secret) => _tokens.Remove(secret);
 
         public Task<IssuedIntegrationToken> IssueAsync(
-            Guid teamId,
+            Guid organisationId,
             Guid createdByAccountId,
             string name,
             IntegrationTokenPermissions permissions,
@@ -247,12 +247,12 @@ public sealed class ApiTokenAccessTests
         public Task<ValidatedIntegrationToken?> ValidateAsync(string secret, CancellationToken cancellationToken = default) =>
             Task.FromResult(_tokens.GetValueOrDefault(secret));
 
-        public Task<IReadOnlyList<IntegrationTokenSummary>> ListForTeamAsync(
-            Guid teamId,
+        public Task<IReadOnlyList<IntegrationTokenSummary>> ListForOrganisationAsync(
+            Guid organisationId,
             CancellationToken cancellationToken = default) =>
             Task.FromResult<IReadOnlyList<IntegrationTokenSummary>>([]);
 
-        public Task<bool> RevokeAsync(Guid teamId, Guid tokenId, CancellationToken cancellationToken = default) =>
+        public Task<bool> RevokeAsync(Guid organisationId, Guid tokenId, CancellationToken cancellationToken = default) =>
             Task.FromResult(false);
     }
 }

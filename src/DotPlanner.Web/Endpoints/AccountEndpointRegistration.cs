@@ -98,7 +98,7 @@ public static class AccountEndpointRegistration
         {
             if (context.User.Identity?.IsAuthenticated == true)
             {
-                return Results.LocalRedirect("/teams");
+                return Results.LocalRedirect("/organisations");
             }
 
             if (string.IsNullOrWhiteSpace(configuration["Authentication:OpenIdConnect:Authority"]))
@@ -249,5 +249,5 @@ public static class AccountEndpointRegistration
         !returnUrl.StartsWith("//", StringComparison.Ordinal) &&
         !returnUrl.StartsWith("/\\", StringComparison.Ordinal)
             ? returnUrl
-            : "/teams";
+            : "/organisations";
 }

@@ -2,11 +2,11 @@ using DotPlanner.Domain.Enums;
 
 namespace DotPlanner.Domain.Entities;
 
-public sealed class Team
+public sealed class Organisation
 {
-    private readonly Dictionary<Guid, TeamMembership> _memberships = [];
+    private readonly Dictionary<Guid, OrganisationMembership> _memberships = [];
 
-    public Team(Guid id, string name)
+    public Organisation(Guid id, string name)
     {
         DomainValidation.NonEmptyId(id, nameof(id));
         Id = id;
@@ -17,31 +17,31 @@ public sealed class Team
 
     public string Name { get; }
 
-    public IReadOnlyCollection<TeamMembership> Memberships => _memberships.Values.ToArray();
+    public IReadOnlyCollection<OrganisationMembership> Memberships => _memberships.Values.ToArray();
 
     public bool IsMember(Guid accountId) => _memberships.ContainsKey(accountId);
 
     public bool IsAdministrator(Guid accountId) =>
-        _memberships.TryGetValue(accountId, out var membership) && membership.Role == TeamRole.Administrator;
+        _memberships.TryGetValue(accountId, out var membership) && membership.Role == OrganisationRole.Administrator;
 
-    public bool AddMember(Guid accountId, TeamRole role = TeamRole.Member)
+    public bool AddMember(Guid accountId, OrganisationRole role = OrganisationRole.Member)
     {
         DomainValidation.NonEmptyId(accountId, nameof(accountId));
         if (!Enum.IsDefined(role))
         {
-            throw new ArgumentOutOfRangeException(nameof(role), role, "The Team role is not supported.");
+            throw new ArgumentOutOfRangeException(nameof(role), role, "The Organisation role is not supported.");
         }
 
-        return AddMembership(new TeamMembership(accountId, role, DateTimeOffset.UtcNow));
+        return AddMembership(new OrganisationMembership(accountId, role, DateTimeOffset.UtcNow));
     }
 
-    public bool AddMembership(TeamMembership membership)
+    public bool AddMembership(OrganisationMembership membership)
     {
         ArgumentNullException.ThrowIfNull(membership);
         DomainValidation.NonEmptyId(membership.AccountId, nameof(membership));
         if (!Enum.IsDefined(membership.Role))
         {
-            throw new ArgumentOutOfRangeException(nameof(membership), "The Team role is not supported.");
+            throw new ArgumentOutOfRangeException(nameof(membership), "The Organisation role is not supported.");
         }
 
         return _memberships.TryAdd(membership.AccountId, membership);

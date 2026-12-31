@@ -4,7 +4,7 @@ using DotPlanner.Domain.Entities;
 
 namespace DotPlanner.Application.Commands;
 
-public sealed record AddTeamMemberCommand(Guid AccountId, Guid TeamId, Guid MemberAccountId);
+public sealed record AddOrganisationMemberCommand(Guid AccountId, Guid OrganisationId, Guid MemberAccountId);
 
 public sealed record AddWorkspaceMemberCommand(Guid AccountId, Guid WorkspaceId, Guid MemberAccountId);
 
@@ -16,14 +16,14 @@ public sealed record SetProjectAccessCommand(
     bool Restricted,
     IReadOnlyList<Guid> AllowedAccountIds);
 
-public sealed class AddTeamMemberHandler(ITeamRepository teams, IAccountDirectory accounts)
+public sealed class AddOrganisationMemberHandler(IOrganisationRepository organisations, IAccountDirectory accounts)
 {
-    public async Task HandleAsync(AddTeamMemberCommand command, CancellationToken cancellationToken = default)
+    public async Task HandleAsync(AddOrganisationMemberCommand command, CancellationToken cancellationToken = default)
     {
-        var team = await teams.GetByIdAsync(command.TeamId, cancellationToken);
-        if (team is null || !team.IsAdministrator(command.AccountId))
+        var organisation = await organisations.GetByIdAsync(command.OrganisationId, cancellationToken);
+        if (organisation is null || !organisation.IsAdministrator(command.AccountId))
         {
-            throw new TeamAccessDeniedException();
+            throw new OrganisationAccessDeniedException();
         }
 
         if (!await accounts.ExistsAsync(command.MemberAccountId, cancellationToken))
@@ -31,23 +31,23 @@ public sealed class AddTeamMemberHandler(ITeamRepository teams, IAccountDirector
             throw new AccountNotFoundException();
         }
 
-        team.AddMember(command.MemberAccountId);
-        await teams.SaveAsync(team, cancellationToken);
+        organisation.AddMember(command.MemberAccountId);
+        await organisations.SaveAsync(organisation, cancellationToken);
     }
 }
 
 public sealed class AddWorkspaceMemberHandler(
-    ITeamRepository teams,
+    IOrganisationRepository organisations,
     IWorkspaceRepository workspaces,
     IAccountDirectory accounts)
 {
     public async Task HandleAsync(AddWorkspaceMemberCommand command, CancellationToken cancellationToken = default)
     {
         var workspace = await workspaces.GetByIdAsync(command.WorkspaceId, cancellationToken);
-        var team = workspace is null ? null : await teams.GetByIdAsync(workspace.TeamId, cancellationToken);
-        if (workspace is null || team is null || !team.IsAdministrator(command.AccountId))
+        var organisation = workspace is null ? null : await organisations.GetByIdAsync(workspace.OrganisationId, cancellationToken);
+        if (workspace is null || organisation is null || !organisation.IsAdministrator(command.AccountId))
         {
-            throw new TeamAccessDeniedException();
+            throw new OrganisationAccessDeniedException();
         }
 
         if (!await accounts.ExistsAsync(command.MemberAccountId, cancellationToken))
@@ -55,9 +55,9 @@ public sealed class AddWorkspaceMemberHandler(
             throw new AccountNotFoundException();
         }
 
-        if (!team.IsMember(command.MemberAccountId))
+        if (!organisation.IsMember(command.MemberAccountId))
         {
-            throw new ArgumentException("Workspace members must also be members of the containing Team.");
+            throw new ArgumentException("Workspace members must also be members of the containing Organisation.");
         }
 
         workspace.AddMember(command.MemberAccountId);
@@ -65,17 +65,17 @@ public sealed class AddWorkspaceMemberHandler(
     }
 }
 
-public sealed class RemoveWorkspaceMemberHandler(ITeamRepository teams, IWorkspaceRepository workspaces)
+public sealed class RemoveWorkspaceMemberHandler(IOrganisationRepository organisations, IWorkspaceRepository workspaces)
 {
     public async Task<bool> HandleAsync(
         RemoveWorkspaceMemberCommand command,
         CancellationToken cancellationToken = default)
     {
         var workspace = await workspaces.GetByIdAsync(command.WorkspaceId, cancellationToken);
-        var team = workspace is null ? null : await teams.GetByIdAsync(workspace.TeamId, cancellationToken);
-        if (workspace is null || team is null || !team.IsAdministrator(command.AccountId))
+        var organisation = workspace is null ? null : await organisations.GetByIdAsync(workspace.OrganisationId, cancellationToken);
+        if (workspace is null || organisation is null || !organisation.IsAdministrator(command.AccountId))
         {
-            throw new TeamAccessDeniedException();
+            throw new OrganisationAccessDeniedException();
         }
 
         if (!workspace.RemoveMember(command.MemberAccountId))
@@ -89,7 +89,7 @@ public sealed class RemoveWorkspaceMemberHandler(ITeamRepository teams, IWorkspa
 }
 
 public sealed class SetProjectAccessHandler(
-    ITeamRepository teams,
+    IOrganisationRepository organisations,
     IWorkspaceRepository workspaces,
     IProjectRepository projects,
     IAccountDirectory accounts)
@@ -99,10 +99,10 @@ public sealed class SetProjectAccessHandler(
         ArgumentNullException.ThrowIfNull(command.AllowedAccountIds);
         var project = await projects.GetByIdAsync(command.ProjectId, cancellationToken);
         var workspace = project is null ? null : await workspaces.GetByIdAsync(project.WorkspaceId, cancellationToken);
-        var team = workspace is null ? null : await teams.GetByIdAsync(workspace.TeamId, cancellationToken);
-        if (project is null || workspace is null || team is null || !team.IsAdministrator(command.AccountId))
+        var organisation = workspace is null ? null : await organisations.GetByIdAsync(workspace.OrganisationId, cancellationToken);
+        if (project is null || workspace is null || organisation is null || !organisation.IsAdministrator(command.AccountId))
         {
-            throw new TeamAccessDeniedException();
+            throw new OrganisationAccessDeniedException();
         }
 
         if (!command.Restricted)
@@ -118,9 +118,9 @@ public sealed class SetProjectAccessHandler(
                     throw new AccountNotFoundException();
                 }
 
-                if (!team.IsMember(accountId) || !workspace.IsMember(accountId))
+                if (!organisation.IsMember(accountId) || !workspace.IsMember(accountId))
                 {
-                    throw new ArgumentException("Restricted Project access can only be granted to a member of its Workspace and Team.");
+                    throw new ArgumentException("Restricted Project access can only be granted to a member of its Workspace and Organisation.");
                 }
             }
 

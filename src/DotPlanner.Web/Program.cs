@@ -20,13 +20,13 @@ builder.Services.AddRazorComponents()
     .AddInteractiveServerComponents();
 builder.Services.AddDotPlannerInfrastructure(builder.Configuration);
 builder.Services.AddScoped<ProjectAccessResolver>();
-builder.Services.AddScoped<GetMyTeamsHandler>();
-builder.Services.AddScoped<GetTeamOverviewHandler>();
+builder.Services.AddScoped<GetMyOrganisationsHandler>();
+builder.Services.AddScoped<GetOrganisationOverviewHandler>();
 builder.Services.AddScoped<GetWorkspaceOverviewHandler>();
 builder.Services.AddScoped<GetProjectBoardHandler>();
 builder.Services.AddScoped<GetMyTasksHandler>();
-builder.Services.AddScoped<CreateTeamHandler>();
-builder.Services.AddScoped<AddTeamMemberHandler>();
+builder.Services.AddScoped<CreateOrganisationHandler>();
+builder.Services.AddScoped<AddOrganisationMemberHandler>();
 builder.Services.AddScoped<CreateWorkspaceHandler>();
 builder.Services.AddScoped<AddWorkspaceMemberHandler>();
 builder.Services.AddScoped<RemoveWorkspaceMemberHandler>();

@@ -4,18 +4,18 @@ public sealed class Workspace
 {
     private readonly HashSet<Guid> _memberAccountIds = [];
 
-    public Workspace(Guid id, Guid teamId, string name)
+    public Workspace(Guid id, Guid organisationId, string name)
     {
         DomainValidation.NonEmptyId(id, nameof(id));
-        DomainValidation.NonEmptyId(teamId, nameof(teamId));
+        DomainValidation.NonEmptyId(organisationId, nameof(organisationId));
         Id = id;
-        TeamId = teamId;
+        OrganisationId = organisationId;
         Name = DomainValidation.RequiredName(name, nameof(name));
     }
 
     public Guid Id { get; }
 
-    public Guid TeamId { get; }
+    public Guid OrganisationId { get; }
 
     public string Name { get; }
 

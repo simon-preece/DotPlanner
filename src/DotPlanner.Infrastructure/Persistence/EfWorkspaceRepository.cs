@@ -14,11 +14,11 @@ public sealed class EfWorkspaceRepository(DotPlannerDbContext context) : IWorksp
         return record is null ? null : ToDomain(record);
     }
 
-    public async Task<IReadOnlyList<Workspace>> ListByTeamAsync(Guid teamId, CancellationToken cancellationToken = default)
+    public async Task<IReadOnlyList<Workspace>> ListByOrganisationAsync(Guid organisationId, CancellationToken cancellationToken = default)
     {
         var records = await context.Workspaces
             .Include(workspace => workspace.Memberships)
-            .Where(workspace => workspace.TeamId == teamId)
+            .Where(workspace => workspace.OrganisationId == organisationId)
             .ToArrayAsync(cancellationToken);
         return records.Select(ToDomain).ToArray();
     }
@@ -33,7 +33,7 @@ public sealed class EfWorkspaceRepository(DotPlannerDbContext context) : IWorksp
             record = new WorkspaceRecord
             {
                 Id = workspace.Id,
-                TeamId = workspace.TeamId,
+                OrganisationId = workspace.OrganisationId,
                 Name = workspace.Name
             };
             context.Workspaces.Add(record);
@@ -59,7 +59,7 @@ public sealed class EfWorkspaceRepository(DotPlannerDbContext context) : IWorksp
 
     private static Workspace ToDomain(WorkspaceRecord record)
     {
-        var workspace = new Workspace(record.Id, record.TeamId, record.Name);
+        var workspace = new Workspace(record.Id, record.OrganisationId, record.Name);
         foreach (var membership in record.Memberships)
         {
             workspace.AddMember(membership.AccountId);

@@ -4,7 +4,7 @@ namespace DotPlanner.Application.Integrations;
 public enum IntegrationTokenPermissions
 {
     None = 0,
-    TeamRead = 1,
+    OrganisationRead = 1,
     WorkspaceRead = 2,
     ProjectRead = 4,
     TaskRead = 8,
@@ -13,7 +13,7 @@ public enum IntegrationTokenPermissions
 
 public sealed record IntegrationTokenSummary(
     Guid Id,
-    Guid TeamId,
+    Guid OrganisationId,
     Guid CreatedByAccountId,
     string Name,
     IntegrationTokenPermissions Permissions,
@@ -24,7 +24,7 @@ public sealed record IssuedIntegrationToken(IntegrationTokenSummary Token, strin
 
 public sealed record ValidatedIntegrationToken(
     Guid Id,
-    Guid TeamId,
+    Guid OrganisationId,
     Guid CreatedByAccountId,
     string Name,
     IntegrationTokenPermissions Permissions);
@@ -32,7 +32,7 @@ public sealed record ValidatedIntegrationToken(
 public interface IIntegrationTokenService
 {
     Task<IssuedIntegrationToken> IssueAsync(
-        Guid teamId,
+        Guid organisationId,
         Guid createdByAccountId,
         string name,
         IntegrationTokenPermissions permissions,
@@ -40,9 +40,9 @@ public interface IIntegrationTokenService
 
     Task<ValidatedIntegrationToken?> ValidateAsync(string secret, CancellationToken cancellationToken = default);
 
-    Task<IReadOnlyList<IntegrationTokenSummary>> ListForTeamAsync(
-        Guid teamId,
+    Task<IReadOnlyList<IntegrationTokenSummary>> ListForOrganisationAsync(
+        Guid organisationId,
         CancellationToken cancellationToken = default);
 
-    Task<bool> RevokeAsync(Guid teamId, Guid tokenId, CancellationToken cancellationToken = default);
+    Task<bool> RevokeAsync(Guid organisationId, Guid tokenId, CancellationToken cancellationToken = default);
 }

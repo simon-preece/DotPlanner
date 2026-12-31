@@ -10,11 +10,11 @@
 {
     <h1>Workspace unavailable</h1>
     <p>This Workspace does not exist or you do not have access to it.</p>
-    <a href="/teams">Back to Teams</a>
+    <a href="/organisations">Back to Organisations</a>
 }
 else
 {
-    <p><a href="/teams/@_overview.Workspace.TeamId">Back to Team</a></p>
+    <p><a href="/organisations/@_overview.Workspace.OrganisationId">Back to Organisation</a></p>
     <h1>@_overview.Workspace.Name</h1>
     <h2>Projects</h2>
     @if (_overview.Projects.Count == 0)

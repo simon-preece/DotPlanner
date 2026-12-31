@@ -53,7 +53,7 @@ namespace DotPlanner.Infrastructure.Persistence.Migrations.PostgreSql
                 });
 
             migrationBuilder.CreateTable(
-                name: "Teams",
+                name: "Organisations",
                 columns: table => new
                 {
                     Id = table.Column<Guid>(type: "uuid", nullable: false),
@@ -61,7 +61,7 @@ namespace DotPlanner.Infrastructure.Persistence.Migrations.PostgreSql
                 },
                 constraints: table =>
                 {
-                    table.PrimaryKey("PK_Teams", x => x.Id);
+                    table.PrimaryKey("PK_Organisations", x => x.Id);
                 });
 
             migrationBuilder.CreateTable(
@@ -171,27 +171,57 @@ namespace DotPlanner.Infrastructure.Persistence.Migrations.PostgreSql
                 });
 
             migrationBuilder.CreateTable(
-                name: "TeamMemberships",
+                name: "IntegrationTokens",
                 columns: table => new
                 {
-                    TeamId = table.Column<Guid>(type: "uuid", nullable: false),
+                    Id = table.Column<Guid>(type: "uuid", nullable: false),
+                    OrganisationId = table.Column<Guid>(type: "uuid", nullable: false),
+                    CreatedByAccountId = table.Column<Guid>(type: "uuid", nullable: false),
+                    Name = table.Column<string>(type: "character varying(200)", maxLength: 200, nullable: false),
+                    TokenHash = table.Column<string>(type: "character varying(64)", maxLength: 64, nullable: false),
+                    Permissions = table.Column<int>(type: "integer", nullable: false),
+                    CreatedAt = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false),
+                    RevokedAt = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true)
+                },
+                constraints: table =>
+                {
+                    table.PrimaryKey("PK_IntegrationTokens", x => x.Id);
+                    table.ForeignKey(
+                        name: "FK_IntegrationTokens_AspNetUsers_CreatedByAccountId",
+                        column: x => x.CreatedByAccountId,
+                        principalTable: "AspNetUsers",
+                        principalColumn: "Id",
+                        onDelete: ReferentialAction.Cascade);
+                    table.ForeignKey(
+                        name: "FK_IntegrationTokens_Organisations_OrganisationId",
+                        column: x => x.OrganisationId,
+                        principalTable: "Organisations",
+                        principalColumn: "Id",
+                        onDelete: ReferentialAction.Cascade);
+                });
+
+            migrationBuilder.CreateTable(
+                name: "OrganisationMemberships",
+                columns: table => new
+                {
+                    OrganisationId = table.Column<Guid>(type: "uuid", nullable: false),
                     AccountId = table.Column<Guid>(type: "uuid", nullable: false),
                     Role = table.Column<int>(type: "integer", nullable: false),
                     JoinedAt = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false)
                 },
                 constraints: table =>
                 {
-                    table.PrimaryKey("PK_TeamMemberships", x => new { x.TeamId, x.AccountId });
+                    table.PrimaryKey("PK_OrganisationMemberships", x => new { x.OrganisationId, x.AccountId });
                     table.ForeignKey(
-                        name: "FK_TeamMemberships_AspNetUsers_AccountId",
+                        name: "FK_OrganisationMemberships_AspNetUsers_AccountId",
                         column: x => x.AccountId,
                         principalTable: "AspNetUsers",
                         principalColumn: "Id",
                         onDelete: ReferentialAction.Cascade);
                     table.ForeignKey(
-                        name: "FK_TeamMemberships_Teams_TeamId",
-                        column: x => x.TeamId,
-                        principalTable: "Teams",
+                        name: "FK_OrganisationMemberships_Organisations_OrganisationId",
+                        column: x => x.OrganisationId,
+                        principalTable: "Organisations",
                         principalColumn: "Id",
                         onDelete: ReferentialAction.Cascade);
                 });
@@ -201,16 +231,16 @@ namespace DotPlanner.Infrastructure.Persistence.Migrations.PostgreSql
                 columns: table => new
                 {
                     Id = table.Column<Guid>(type: "uuid", nullable: false),
-                    TeamId = table.Column<Guid>(type: "uuid", nullable: false),
+                    OrganisationId = table.Column<Guid>(type: "uuid", nullable: false),
                     Name = table.Column<string>(type: "character varying(200)", maxLength: 200, nullable: false)
                 },
                 constraints: table =>
                 {
                     table.PrimaryKey("PK_Workspaces", x => x.Id);
                     table.ForeignKey(
-                        name: "FK_Workspaces_Teams_TeamId",
-                        column: x => x.TeamId,
-                        principalTable: "Teams",
+                        name: "FK_Workspaces_Organisations_OrganisationId",
+                        column: x => x.OrganisationId,
+                        principalTable: "Organisations",
                         principalColumn: "Id",
                         onDelete: ReferentialAction.Cascade);
                 });
@@ -350,6 +380,27 @@ namespace DotPlanner.Infrastructure.Persistence.Migrations.PostgreSql
                 unique: true);
 
             migrationBuilder.CreateIndex(
+                name: "IX_IntegrationTokens_CreatedByAccountId",
+                table: "IntegrationTokens",
+                column: "CreatedByAccountId");
+
+            migrationBuilder.CreateIndex(
+                name: "IX_IntegrationTokens_OrganisationId",
+                table: "IntegrationTokens",
+                column: "OrganisationId");
+
+            migrationBuilder.CreateIndex(
+                name: "IX_IntegrationTokens_TokenHash",
+                table: "IntegrationTokens",
+                column: "TokenHash",
+                unique: true);
+
+            migrationBuilder.CreateIndex(
+                name: "IX_OrganisationMemberships_AccountId",
+                table: "OrganisationMemberships",
+                column: "AccountId");
+
+            migrationBuilder.CreateIndex(
                 name: "IX_ProjectRestrictions_AccountId",
                 table: "ProjectRestrictions",
                 column: "AccountId");
@@ -370,19 +421,14 @@ namespace DotPlanner.Infrastructure.Persistence.Migrations.PostgreSql
                 columns: new[] { "ProjectId", "AssigneeAccountId" });
 
             migrationBuilder.CreateIndex(
-                name: "IX_TeamMemberships_AccountId",
-                table: "TeamMemberships",
-                column: "AccountId");
-
-            migrationBuilder.CreateIndex(
                 name: "IX_WorkspaceMemberships_AccountId",
                 table: "WorkspaceMemberships",
                 column: "AccountId");
 
             migrationBuilder.CreateIndex(
-                name: "IX_Workspaces_TeamId",
+                name: "IX_Workspaces_OrganisationId",
                 table: "Workspaces",
-                column: "TeamId");
+                column: "OrganisationId");
         }
 
         /// <inheritdoc />
@@ -404,13 +450,16 @@ namespace DotPlanner.Infrastructure.Persistence.Migrations.PostgreSql
                 name: "AspNetUserTokens");
 
             migrationBuilder.DropTable(
+                name: "IntegrationTokens");
+
+            migrationBuilder.DropTable(
+                name: "OrganisationMemberships");
+
+            migrationBuilder.DropTable(
                 name: "ProjectRestrictions");
 
             migrationBuilder.DropTable(
                 name: "Tasks");
-
-            migrationBuilder.DropTable(
-                name: "TeamMemberships");
 
             migrationBuilder.DropTable(
                 name: "WorkspaceMemberships");
@@ -428,7 +477,7 @@ namespace DotPlanner.Infrastructure.Persistence.Migrations.PostgreSql
                 name: "Workspaces");
 
             migrationBuilder.DropTable(
-                name: "Teams");
+                name: "Organisations");
         }
     }
 }

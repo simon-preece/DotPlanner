@@ -5,36 +5,36 @@ using DotPlanner.Domain.Enums;
 
 namespace DotPlanner.Application.Commands;
 
-public sealed record CreateTeamCommand(Guid AccountId, string Name);
+public sealed record CreateOrganisationCommand(Guid AccountId, string Name);
 
-public sealed record CreateWorkspaceCommand(Guid AccountId, Guid TeamId, string Name);
+public sealed record CreateWorkspaceCommand(Guid AccountId, Guid OrganisationId, string Name);
 
 public sealed record CreateProjectCommand(Guid AccountId, Guid WorkspaceId, string Name);
 
-public sealed class CreateTeamHandler(ITeamRepository teams)
+public sealed class CreateOrganisationHandler(IOrganisationRepository organisations)
 {
-    public async Task<Team> HandleAsync(CreateTeamCommand command, CancellationToken cancellationToken = default)
+    public async Task<Organisation> HandleAsync(CreateOrganisationCommand command, CancellationToken cancellationToken = default)
     {
-        var team = new Team(Guid.NewGuid(), command.Name);
-        team.AddMember(command.AccountId, TeamRole.Administrator);
-        await teams.SaveAsync(team, cancellationToken);
-        return team;
+        var organisation = new Organisation(Guid.NewGuid(), command.Name);
+        organisation.AddMember(command.AccountId, OrganisationRole.Administrator);
+        await organisations.SaveAsync(organisation, cancellationToken);
+        return organisation;
     }
 }
 
-public sealed class CreateWorkspaceHandler(ITeamRepository teams, IWorkspaceRepository workspaces)
+public sealed class CreateWorkspaceHandler(IOrganisationRepository organisations, IWorkspaceRepository workspaces)
 {
     public async Task<Workspace> HandleAsync(
         CreateWorkspaceCommand command,
         CancellationToken cancellationToken = default)
     {
-        var team = await teams.GetByIdAsync(command.TeamId, cancellationToken);
-        if (team is null || !team.IsAdministrator(command.AccountId))
+        var organisation = await organisations.GetByIdAsync(command.OrganisationId, cancellationToken);
+        if (organisation is null || !organisation.IsAdministrator(command.AccountId))
         {
-            throw new TeamAccessDeniedException();
+            throw new OrganisationAccessDeniedException();
         }
 
-        var workspace = new Workspace(Guid.NewGuid(), team.Id, command.Name);
+        var workspace = new Workspace(Guid.NewGuid(), organisation.Id, command.Name);
         workspace.AddMember(command.AccountId);
         await workspaces.SaveAsync(workspace, cancellationToken);
         return workspace;
@@ -42,7 +42,7 @@ public sealed class CreateWorkspaceHandler(ITeamRepository teams, IWorkspaceRepo
 }
 
 public sealed class CreateProjectHandler(
-    ITeamRepository teams,
+    IOrganisationRepository organisations,
     IWorkspaceRepository workspaces,
     IProjectRepository projects)
 {
@@ -51,8 +51,8 @@ public sealed class CreateProjectHandler(
         CancellationToken cancellationToken = default)
     {
         var workspace = await workspaces.GetByIdAsync(command.WorkspaceId, cancellationToken);
-        var team = workspace is null ? null : await teams.GetByIdAsync(workspace.TeamId, cancellationToken);
-        if (workspace is null || team is null || !team.IsMember(command.AccountId) || !workspace.IsMember(command.AccountId))
+        var organisation = workspace is null ? null : await organisations.GetByIdAsync(workspace.OrganisationId, cancellationToken);
+        if (workspace is null || organisation is null || !organisation.IsMember(command.AccountId) || !workspace.IsMember(command.AccountId))
         {
             throw new ProjectAccessDeniedException();
         }

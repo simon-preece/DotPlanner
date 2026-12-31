@@ -1,6 +1,6 @@
 namespace DotPlanner.Domain.Enums;
 
-public enum TeamRole
+public enum OrganisationRole
 {
     Member,
     Administrator

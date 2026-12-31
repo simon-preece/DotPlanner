@@ -4,38 +4,38 @@ using DotPlanner.Domain.Entities;
 
 namespace DotPlanner.Application.Queries;
 
-public sealed record TeamOverview(Team Team, IReadOnlyList<Workspace> Workspaces);
+public sealed record OrganisationOverview(Organisation Organisation, IReadOnlyList<Workspace> Workspaces);
 
 public sealed record WorkspaceOverview(Workspace Workspace, IReadOnlyList<Project> Projects);
 
-public sealed class GetMyTeamsHandler(ITeamRepository teams)
+public sealed class GetMyOrganisationsHandler(IOrganisationRepository organisations)
 {
-    public Task<IReadOnlyList<Team>> HandleAsync(Guid accountId, CancellationToken cancellationToken = default) =>
-        teams.ListForMemberAsync(accountId, cancellationToken);
+    public Task<IReadOnlyList<Organisation>> HandleAsync(Guid accountId, CancellationToken cancellationToken = default) =>
+        organisations.ListForMemberAsync(accountId, cancellationToken);
 }
 
-public sealed class GetTeamOverviewHandler(ITeamRepository teams, IWorkspaceRepository workspaces)
+public sealed class GetOrganisationOverviewHandler(IOrganisationRepository organisations, IWorkspaceRepository workspaces)
 {
-    public async Task<TeamOverview> HandleAsync(
+    public async Task<OrganisationOverview> HandleAsync(
         Guid accountId,
-        Guid teamId,
+        Guid organisationId,
         CancellationToken cancellationToken = default)
     {
-        var team = await teams.GetByIdAsync(teamId, cancellationToken);
-        if (team is null || !team.IsMember(accountId))
+        var organisation = await organisations.GetByIdAsync(organisationId, cancellationToken);
+        if (organisation is null || !organisation.IsMember(accountId))
         {
             throw new ProjectAccessDeniedException();
         }
 
-        var visibleWorkspaces = (await workspaces.ListByTeamAsync(teamId, cancellationToken))
+        var visibleWorkspaces = (await workspaces.ListByOrganisationAsync(organisationId, cancellationToken))
             .Where(workspace => workspace.IsMember(accountId))
             .ToArray();
-        return new TeamOverview(team, visibleWorkspaces);
+        return new OrganisationOverview(organisation, visibleWorkspaces);
     }
 }
 
 public sealed class GetWorkspaceOverviewHandler(
-    ITeamRepository teams,
+    IOrganisationRepository organisations,
     IWorkspaceRepository workspaces,
     IProjectRepository projects)
 {
@@ -50,8 +50,8 @@ public sealed class GetWorkspaceOverviewHandler(
             throw new ProjectAccessDeniedException();
         }
 
-        var team = await teams.GetByIdAsync(workspace.TeamId, cancellationToken);
-        if (team is null || !team.IsMember(accountId) || !workspace.IsMember(accountId))
+        var organisation = await organisations.GetByIdAsync(workspace.OrganisationId, cancellationToken);
+        if (organisation is null || !organisation.IsMember(accountId) || !workspace.IsMember(accountId))
         {
             throw new ProjectAccessDeniedException();
         }

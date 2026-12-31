@@ -45,7 +45,7 @@
     private string SafeReturnUrl =>
         !string.IsNullOrWhiteSpace(ReturnUrl) && ReturnUrl.StartsWith('/') && !ReturnUrl.StartsWith("//")
             ? ReturnUrl
-            : "/teams";
+            : "/organisations";
 
     private string ExternalLoginUrl => $"/account/external-login?returnUrl={Uri.EscapeDataString(SafeReturnUrl)}";
 }

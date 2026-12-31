@@ -8,16 +8,16 @@ namespace DotPlanner.Application.Tests;
 public sealed class AccessManagementCommandTests
 {
     [Fact]
-    public async Task TeamAdministratorCanRestrictProjectToWorkspaceMember()
+    public async Task OrganisationAdministratorCanRestrictProjectToWorkspaceMember()
     {
         var administratorId = Guid.NewGuid();
         var memberId = Guid.NewGuid();
-        var (team, workspace, project) = CreateProject(administratorId, memberId);
-        var teams = new FakeTeamRepository([team]);
+        var (organisation, workspace, project) = CreateProject(administratorId, memberId);
+        var organisations = new FakeOrganisationRepository([organisation]);
         var workspaces = new FakeWorkspaceRepository([workspace]);
         var projects = new FakeProjectRepository([project]);
         var accounts = new FakeAccountDirectory(new HashSet<Guid> { administratorId, memberId });
-        var handler = new SetProjectAccessHandler(teams, workspaces, projects, accounts);
+        var handler = new SetProjectAccessHandler(organisations, workspaces, projects, accounts);
 
         await handler.HandleAsync(new SetProjectAccessCommand(administratorId, project.Id, true, [memberId]));
 
@@ -32,15 +32,15 @@ public sealed class AccessManagementCommandTests
         var administratorId = Guid.NewGuid();
         var memberId = Guid.NewGuid();
         var outsideWorkspaceId = Guid.NewGuid();
-        var team = new Team(Guid.NewGuid(), "Team");
-        team.AddMember(administratorId, TeamRole.Administrator);
-        team.AddMember(memberId);
-        var workspace = new Workspace(Guid.NewGuid(), team.Id, "Workspace");
+        var organisation = new Organisation(Guid.NewGuid(), "Organisation");
+        organisation.AddMember(administratorId, OrganisationRole.Administrator);
+        organisation.AddMember(memberId);
+        var workspace = new Workspace(Guid.NewGuid(), organisation.Id, "Workspace");
         workspace.AddMember(administratorId);
         var project = new Project(Guid.NewGuid(), workspace.Id, "Project");
         var projects = new FakeProjectRepository([project]);
         var handler = new SetProjectAccessHandler(
-            new FakeTeamRepository([team]),
+            new FakeOrganisationRepository([organisation]),
             new FakeWorkspaceRepository([workspace]),
             projects,
             new FakeAccountDirectory(new HashSet<Guid> { administratorId, memberId, outsideWorkspaceId }));
@@ -52,26 +52,26 @@ public sealed class AccessManagementCommandTests
         Assert.False(projects.Saved);
     }
 
-    private static (Team Team, Workspace Workspace, Project Project) CreateProject(Guid administratorId, Guid memberId)
+    private static (Organisation Organisation, Workspace Workspace, Project Project) CreateProject(Guid administratorId, Guid memberId)
     {
-        var team = new Team(Guid.NewGuid(), "Team");
-        team.AddMember(administratorId, TeamRole.Administrator);
-        team.AddMember(memberId);
-        var workspace = new Workspace(Guid.NewGuid(), team.Id, "Workspace");
+        var organisation = new Organisation(Guid.NewGuid(), "Organisation");
+        organisation.AddMember(administratorId, OrganisationRole.Administrator);
+        organisation.AddMember(memberId);
+        var workspace = new Workspace(Guid.NewGuid(), organisation.Id, "Workspace");
         workspace.AddMember(administratorId);
         workspace.AddMember(memberId);
-        return (team, workspace, new Project(Guid.NewGuid(), workspace.Id, "Project"));
+        return (organisation, workspace, new Project(Guid.NewGuid(), workspace.Id, "Project"));
     }
 
-    private sealed class FakeTeamRepository(IReadOnlyList<Team> items) : ITeamRepository
+    private sealed class FakeOrganisationRepository(IReadOnlyList<Organisation> items) : IOrganisationRepository
     {
-        public Task<Team?> GetByIdAsync(Guid teamId, CancellationToken cancellationToken = default) =>
-            Task.FromResult(items.SingleOrDefault(team => team.Id == teamId));
+        public Task<Organisation?> GetByIdAsync(Guid organisationId, CancellationToken cancellationToken = default) =>
+            Task.FromResult(items.SingleOrDefault(organisation => organisation.Id == organisationId));
 
-        public Task<IReadOnlyList<Team>> ListForMemberAsync(Guid accountId, CancellationToken cancellationToken = default) =>
-            Task.FromResult<IReadOnlyList<Team>>(items.Where(team => team.IsMember(accountId)).ToArray());
+        public Task<IReadOnlyList<Organisation>> ListForMemberAsync(Guid accountId, CancellationToken cancellationToken = default) =>
+            Task.FromResult<IReadOnlyList<Organisation>>(items.Where(organisation => organisation.IsMember(accountId)).ToArray());
 
-        public Task SaveAsync(Team team, CancellationToken cancellationToken = default) => Task.CompletedTask;
+        public Task SaveAsync(Organisation organisation, CancellationToken cancellationToken = default) => Task.CompletedTask;
     }
 
     private sealed class FakeWorkspaceRepository(IReadOnlyList<Workspace> items) : IWorkspaceRepository
@@ -79,8 +79,8 @@ public sealed class AccessManagementCommandTests
         public Task<Workspace?> GetByIdAsync(Guid workspaceId, CancellationToken cancellationToken = default) =>
             Task.FromResult(items.SingleOrDefault(workspace => workspace.Id == workspaceId));
 
-        public Task<IReadOnlyList<Workspace>> ListByTeamAsync(Guid teamId, CancellationToken cancellationToken = default) =>
-            Task.FromResult<IReadOnlyList<Workspace>>(items.Where(workspace => workspace.TeamId == teamId).ToArray());
+        public Task<IReadOnlyList<Workspace>> ListByOrganisationAsync(Guid organisationId, CancellationToken cancellationToken = default) =>
+            Task.FromResult<IReadOnlyList<Workspace>>(items.Where(workspace => workspace.OrganisationId == organisationId).ToArray());
 
         public Task SaveAsync(Workspace workspace, CancellationToken cancellationToken = default) => Task.CompletedTask;
     }

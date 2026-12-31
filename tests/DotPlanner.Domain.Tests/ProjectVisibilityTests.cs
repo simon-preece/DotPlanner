@@ -26,16 +26,16 @@ public sealed class ProjectVisibilityTests
     }
 
     [Fact]
-    public void TeamMembershipIsScopedToItsTeam()
+    public void OrganisationMembershipIsScopedToItsOrganisation()
     {
         var accountId = Guid.NewGuid();
-        var firstTeam = new Team(Guid.NewGuid(), "First");
-        var secondTeam = new Team(Guid.NewGuid(), "Second");
+        var firstOrganisation = new Organisation(Guid.NewGuid(), "First");
+        var secondOrganisation = new Organisation(Guid.NewGuid(), "Second");
 
-        Assert.True(firstTeam.AddMember(accountId));
-        Assert.False(firstTeam.AddMember(accountId));
+        Assert.True(firstOrganisation.AddMember(accountId));
+        Assert.False(firstOrganisation.AddMember(accountId));
 
-        Assert.True(firstTeam.IsMember(accountId));
-        Assert.False(secondTeam.IsMember(accountId));
+        Assert.True(firstOrganisation.IsMember(accountId));
+        Assert.False(secondOrganisation.IsMember(accountId));
     }
 }

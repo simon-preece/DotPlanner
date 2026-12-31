@@ -12,7 +12,7 @@ using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 namespace DotPlanner.Infrastructure.Persistence.Migrations.SqlServer
 {
     [DbContext(typeof(SqlServerDotPlannerDbContext))]
-    [Migration("20261230111745_InitialSqlServer")]
+    [Migration("20261231103623_InitialSqlServer")]
     partial class InitialSqlServer
     {
         /// <inheritdoc />
@@ -96,6 +96,86 @@ namespace DotPlanner.Infrastructure.Persistence.Migrations.SqlServer
                     b.ToTable("AspNetUsers", (string)null);
                 });
 
+            modelBuilder.Entity("DotPlanner.Infrastructure.Persistence.IntegrationTokenRecord", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<Guid>("CreatedByAccountId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<Guid>("OrganisationId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<int>("Permissions")
+                        .HasColumnType("int");
+
+                    b.Property<DateTimeOffset?>("RevokedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<string>("TokenHash")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CreatedByAccountId");
+
+                    b.HasIndex("OrganisationId");
+
+                    b.HasIndex("TokenHash")
+                        .IsUnique();
+
+                    b.ToTable("IntegrationTokens", (string)null);
+                });
+
+            modelBuilder.Entity("DotPlanner.Infrastructure.Persistence.OrganisationMembershipRecord", b =>
+                {
+                    b.Property<Guid>("OrganisationId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("AccountId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTimeOffset>("JoinedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<int>("Role")
+                        .HasColumnType("int");
+
+                    b.HasKey("OrganisationId", "AccountId");
+
+                    b.HasIndex("AccountId");
+
+                    b.ToTable("OrganisationMemberships", (string)null);
+                });
+
+            modelBuilder.Entity("DotPlanner.Infrastructure.Persistence.OrganisationRecord", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("Organisations", (string)null);
+                });
+
             modelBuilder.Entity("DotPlanner.Infrastructure.Persistence.ProjectRecord", b =>
                 {
                     b.Property<Guid>("Id")
@@ -172,43 +252,6 @@ namespace DotPlanner.Infrastructure.Persistence.Migrations.SqlServer
                     b.ToTable("Tasks", (string)null);
                 });
 
-            modelBuilder.Entity("DotPlanner.Infrastructure.Persistence.TeamMembershipRecord", b =>
-                {
-                    b.Property<Guid>("TeamId")
-                        .HasColumnType("uniqueidentifier");
-
-                    b.Property<Guid>("AccountId")
-                        .HasColumnType("uniqueidentifier");
-
-                    b.Property<DateTimeOffset>("JoinedAt")
-                        .HasColumnType("datetimeoffset");
-
-                    b.Property<int>("Role")
-                        .HasColumnType("int");
-
-                    b.HasKey("TeamId", "AccountId");
-
-                    b.HasIndex("AccountId");
-
-                    b.ToTable("TeamMemberships", (string)null);
-                });
-
-            modelBuilder.Entity("DotPlanner.Infrastructure.Persistence.TeamRecord", b =>
-                {
-                    b.Property<Guid>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("uniqueidentifier");
-
-                    b.Property<string>("Name")
-                        .IsRequired()
-                        .HasMaxLength(200)
-                        .HasColumnType("nvarchar(200)");
-
-                    b.HasKey("Id");
-
-                    b.ToTable("Teams", (string)null);
-                });
-
             modelBuilder.Entity("DotPlanner.Infrastructure.Persistence.WorkspaceMembershipRecord", b =>
                 {
                     b.Property<Guid>("WorkspaceId")
@@ -235,12 +278,12 @@ namespace DotPlanner.Infrastructure.Persistence.Migrations.SqlServer
                         .HasMaxLength(200)
                         .HasColumnType("nvarchar(200)");
 
-                    b.Property<Guid>("TeamId")
+                    b.Property<Guid>("OrganisationId")
                         .HasColumnType("uniqueidentifier");
 
                     b.HasKey("Id");
 
-                    b.HasIndex("TeamId");
+                    b.HasIndex("OrganisationId");
 
                     b.ToTable("Workspaces", (string)null);
                 });
@@ -376,6 +419,36 @@ namespace DotPlanner.Infrastructure.Persistence.Migrations.SqlServer
                     b.ToTable("AspNetUserTokens", (string)null);
                 });
 
+            modelBuilder.Entity("DotPlanner.Infrastructure.Persistence.IntegrationTokenRecord", b =>
+                {
+                    b.HasOne("DotPlanner.Infrastructure.Identity.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("CreatedByAccountId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("DotPlanner.Infrastructure.Persistence.OrganisationRecord", null)
+                        .WithMany()
+                        .HasForeignKey("OrganisationId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("DotPlanner.Infrastructure.Persistence.OrganisationMembershipRecord", b =>
+                {
+                    b.HasOne("DotPlanner.Infrastructure.Identity.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("AccountId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("DotPlanner.Infrastructure.Persistence.OrganisationRecord", null)
+                        .WithMany("Memberships")
+                        .HasForeignKey("OrganisationId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("DotPlanner.Infrastructure.Persistence.ProjectRecord", b =>
                 {
                     b.HasOne("DotPlanner.Infrastructure.Persistence.WorkspaceRecord", "Workspace")
@@ -416,21 +489,6 @@ namespace DotPlanner.Infrastructure.Persistence.Migrations.SqlServer
                         .IsRequired();
                 });
 
-            modelBuilder.Entity("DotPlanner.Infrastructure.Persistence.TeamMembershipRecord", b =>
-                {
-                    b.HasOne("DotPlanner.Infrastructure.Identity.ApplicationUser", null)
-                        .WithMany()
-                        .HasForeignKey("AccountId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
-
-                    b.HasOne("DotPlanner.Infrastructure.Persistence.TeamRecord", null)
-                        .WithMany("Memberships")
-                        .HasForeignKey("TeamId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
-                });
-
             modelBuilder.Entity("DotPlanner.Infrastructure.Persistence.WorkspaceMembershipRecord", b =>
                 {
                     b.HasOne("DotPlanner.Infrastructure.Identity.ApplicationUser", null)
@@ -448,13 +506,13 @@ namespace DotPlanner.Infrastructure.Persistence.Migrations.SqlServer
 
             modelBuilder.Entity("DotPlanner.Infrastructure.Persistence.WorkspaceRecord", b =>
                 {
-                    b.HasOne("DotPlanner.Infrastructure.Persistence.TeamRecord", "Team")
+                    b.HasOne("DotPlanner.Infrastructure.Persistence.OrganisationRecord", "Organisation")
                         .WithMany("Workspaces")
-                        .HasForeignKey("TeamId")
+                        .HasForeignKey("OrganisationId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
-                    b.Navigation("Team");
+                    b.Navigation("Organisation");
                 });
 
             modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityRoleClaim<System.Guid>", b =>
@@ -508,18 +566,18 @@ namespace DotPlanner.Infrastructure.Persistence.Migrations.SqlServer
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("DotPlanner.Infrastructure.Persistence.OrganisationRecord", b =>
+                {
+                    b.Navigation("Memberships");
+
+                    b.Navigation("Workspaces");
+                });
+
             modelBuilder.Entity("DotPlanner.Infrastructure.Persistence.ProjectRecord", b =>
                 {
                     b.Navigation("Restrictions");
 
                     b.Navigation("Tasks");
-                });
-
-            modelBuilder.Entity("DotPlanner.Infrastructure.Persistence.TeamRecord", b =>
-                {
-                    b.Navigation("Memberships");
-
-                    b.Navigation("Workspaces");
                 });
 
             modelBuilder.Entity("DotPlanner.Infrastructure.Persistence.WorkspaceRecord", b =>

@@ -11,9 +11,9 @@ public sealed class GetMyTasksHandlerTests
     {
         var accountId = Guid.NewGuid();
         var hiddenAccountId = Guid.NewGuid();
-        var team = new Team(Guid.NewGuid(), "Team");
-        team.AddMember(accountId);
-        var workspace = new Workspace(Guid.NewGuid(), team.Id, "Workspace");
+        var organisation = new Organisation(Guid.NewGuid(), "Organisation");
+        organisation.AddMember(accountId);
+        var workspace = new Workspace(Guid.NewGuid(), organisation.Id, "Workspace");
         workspace.AddMember(accountId);
         var inheritedProject = new Project(Guid.NewGuid(), workspace.Id, "Inherited");
         var restrictedProject = new Project(Guid.NewGuid(), workspace.Id, "Restricted");
@@ -23,10 +23,10 @@ public sealed class GetMyTasksHandlerTests
         inheritedProject.Board.CreateTask(visibleTaskId, "Visible", assigneeAccountId: accountId);
         restrictedProject.Board.CreateTask(hiddenTaskId, "Hidden", assigneeAccountId: accountId);
 
-        var teamRepository = new FakeTeamRepository([team]);
+        var organisationRepository = new FakeOrganisationRepository([organisation]);
         var workspaceRepository = new FakeWorkspaceRepository([workspace]);
         var projectRepository = new FakeProjectRepository([inheritedProject, restrictedProject]);
-        var handler = new GetMyTasksHandler(teamRepository, workspaceRepository, projectRepository);
+        var handler = new GetMyTasksHandler(organisationRepository, workspaceRepository, projectRepository);
 
         var tasks = await handler.HandleAsync(accountId);
 
@@ -35,15 +35,15 @@ public sealed class GetMyTasksHandlerTests
         Assert.Equal(inheritedProject.Id, task.ProjectId);
     }
 
-    private sealed class FakeTeamRepository(IReadOnlyList<Team> items) : ITeamRepository
+    private sealed class FakeOrganisationRepository(IReadOnlyList<Organisation> items) : IOrganisationRepository
     {
-        public Task<Team?> GetByIdAsync(Guid teamId, CancellationToken cancellationToken = default) =>
-            Task.FromResult(items.SingleOrDefault(team => team.Id == teamId));
+        public Task<Organisation?> GetByIdAsync(Guid organisationId, CancellationToken cancellationToken = default) =>
+            Task.FromResult(items.SingleOrDefault(organisation => organisation.Id == organisationId));
 
-        public Task<IReadOnlyList<Team>> ListForMemberAsync(Guid accountId, CancellationToken cancellationToken = default) =>
-            Task.FromResult<IReadOnlyList<Team>>(items.Where(team => team.IsMember(accountId)).ToArray());
+        public Task<IReadOnlyList<Organisation>> ListForMemberAsync(Guid accountId, CancellationToken cancellationToken = default) =>
+            Task.FromResult<IReadOnlyList<Organisation>>(items.Where(organisation => organisation.IsMember(accountId)).ToArray());
 
-        public Task SaveAsync(Team team, CancellationToken cancellationToken = default) => Task.CompletedTask;
+        public Task SaveAsync(Organisation organisation, CancellationToken cancellationToken = default) => Task.CompletedTask;
     }
 
     private sealed class FakeWorkspaceRepository(IReadOnlyList<Workspace> items) : IWorkspaceRepository
@@ -51,8 +51,8 @@ public sealed class GetMyTasksHandlerTests
         public Task<Workspace?> GetByIdAsync(Guid workspaceId, CancellationToken cancellationToken = default) =>
             Task.FromResult(items.SingleOrDefault(workspace => workspace.Id == workspaceId));
 
-        public Task<IReadOnlyList<Workspace>> ListByTeamAsync(Guid teamId, CancellationToken cancellationToken = default) =>
-            Task.FromResult<IReadOnlyList<Workspace>>(items.Where(workspace => workspace.TeamId == teamId).ToArray());
+        public Task<IReadOnlyList<Workspace>> ListByOrganisationAsync(Guid organisationId, CancellationToken cancellationToken = default) =>
+            Task.FromResult<IReadOnlyList<Workspace>>(items.Where(workspace => workspace.OrganisationId == organisationId).ToArray());
 
         public Task SaveAsync(Workspace workspace, CancellationToken cancellationToken = default) => Task.CompletedTask;
     }
