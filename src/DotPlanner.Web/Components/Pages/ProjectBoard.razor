@@ -17,7 +17,7 @@ else
     <p><a href="/workspaces/@_view.Project.WorkspaceId">Back to Workspace</a></p>
 
     <h2>Create a Task</h2>
-    <EditForm Model="_form" OnValidSubmit="CreateTaskAsync">
+    <EditForm Model="_form" OnValidSubmit="CreateTaskAsync" FormName="CreateTask">
         <DataAnnotationsValidator />
         <ValidationSummary />
         <label for="task-title">Title</label>

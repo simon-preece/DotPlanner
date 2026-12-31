@@ -33,7 +33,7 @@ else
     @if (_overview.Organisation.IsAdministrator(_accountId))
     {
         <h2>Create a Workspace</h2>
-        <EditForm Model="_form" OnValidSubmit="CreateWorkspaceAsync">
+        <EditForm Model="_form" OnValidSubmit="CreateWorkspaceAsync" FormName="CreateWorkspace">
             <DataAnnotationsValidator />
             <ValidationSummary />
             <label for="workspace-name">Workspace name</label>

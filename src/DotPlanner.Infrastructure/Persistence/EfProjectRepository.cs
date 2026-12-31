@@ -76,7 +76,7 @@ public sealed class EfProjectRepository(DotPlannerDbContext context) : IProjectR
             }
         }
 
-        record.Tasks.AddRange(tasksById.Values.Select(task => new TaskRecord
+        var newTasks = tasksById.Values.Select(task => new TaskRecord
         {
             Id = task.Id,
             ProjectId = project.Id,
@@ -85,7 +85,8 @@ public sealed class EfProjectRepository(DotPlannerDbContext context) : IProjectR
             AssigneeAccountId = task.AssigneeAccountId,
             Column = (int)task.Column,
             CreatedAt = task.CreatedAt
-        }));
+        });
+        context.Set<TaskRecord>().AddRange(newTasks);
 
         await context.SaveChangesAsync(cancellationToken);
     }

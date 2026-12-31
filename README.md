@@ -18,6 +18,8 @@ ConnectionStrings__DefaultConnection="Host=localhost;Port=5432;Database=dotplann
 dotnet run --project src/DotPlanner.Web
 ```
 
+The `DotPlanner.Web` launch profile in `src/DotPlanner.Web/Properties/launchSettings.json` uses the same development-only PostgreSQL defaults for IDE launches and opts into automatic local Compose startup. With this profile, the app starts the database and waits for it to become healthy before applying migrations. Other Development launches—including server-side Development environments—do not start Compose unless `LocalDevelopmentDatabase__Start=true` is explicitly configured. Docker must be installed and running when opted in; if you use a custom `POSTGRES_PASSWORD`, set it in the launch environment and update the launch profile’s connection string to match. SQL Server and non-Development launches do not start this local database.
+
 The app applies PostgreSQL migrations at startup. Stop the database with `docker compose -f deploy/docker-compose.local.yml down`; this keeps the named volume and its data. The password is only applied when PostgreSQL initializes an empty volume, so changing `POSTGRES_PASSWORD` later does not rotate an existing database password. To delete the local database data as well, use `down -v`.
 
 ### Production database configuration

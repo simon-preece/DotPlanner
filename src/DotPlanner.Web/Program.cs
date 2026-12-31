@@ -1,4 +1,5 @@
 using DotPlanner.Web.DependencyInjection;
+using DotPlanner.Web;
 using DotPlanner.Infrastructure;
 using DotPlanner.Infrastructure.Authentication;
 using DotPlanner.Infrastructure.Identity;
@@ -13,6 +14,8 @@ using Microsoft.IdentityModel.Protocols.OpenIdConnect;
 using System.Text.Json.Serialization;
 
 var builder = WebApplication.CreateBuilder(args);
+
+await LocalDevelopmentDatabase.StartIfNeededAsync(builder.Environment, builder.Configuration);
 
 builder.Services.AddRazorComponents()
     .AddInteractiveServerComponents();

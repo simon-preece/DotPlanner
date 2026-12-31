@@ -31,7 +31,7 @@ else
     }
 
     <h2>Create a Project</h2>
-    <EditForm Model="_form" OnValidSubmit="CreateProjectAsync">
+    <EditForm Model="_form" OnValidSubmit="CreateProjectAsync" FormName="CreateProject">
         <DataAnnotationsValidator />
         <ValidationSummary />
         <label for="project-name">Project name</label>
